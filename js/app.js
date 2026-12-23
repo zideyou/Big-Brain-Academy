@@ -161,7 +161,12 @@
         this.job = wait(q.intro.ms, () => this.question());
       } else if (q.flash) this.flash(); else this.question();
     }
-    question() { this.show(this.q.ask, this.q.stage, this.q.opts); this.open = true; if (this.q.kind === 'time') this.orbit(); }
+    question() {
+      const q = this.q; this.show(q.ask, q.stage, q.opts); this.open = true;
+      if (q.kind === 'pop') this.popUp();
+      if (q.live) q.live(this);
+      if (q.kind === 'time') this.orbit();
+    }
     /* Move the comet along its path. A tap just after it leaves still counts, because casting adds a short delay. */
     orbit() {
       const q = this.q, kids = this.dom.opts.children; let k = 0;
@@ -188,8 +193,23 @@
       };
       this.job = wait(400, () => step(0));
     }
+    /* Repeat fn while this question is open. Pausing the game pauses it too. */
+    every(ms, fn) { const q = this.q, go = () => { if (this.q !== q || !this.open || this.over) return; fn(); this.ticker = wait(ms, go); }; stop(this.ticker); this.ticker = wait(ms, go); }
+    redraw() { this.dom.stage.innerHTML = this.q.scene(this.q.state); this.layout(); }
+    /* Raise one group after another. A tap just after a group drops still counts, because casting adds a short delay. */
+    popUp() {
+      const q = this.q, kids = [...this.dom.opts.children]; let k = 0;
+      const next = () => {
+        if (k === q.path.length) return this.finish(false, kids[q.answer.find(i => !this.taps.includes(i))]);
+        this.before = this.up || []; this.up = q.path[k++]; kids.forEach((b, i) => b.classList.toggle('up', this.up.includes(i) || this.taps.includes(i)));
+        stop(this.lateJob); this.lateJob = wait(300, () => { this.before = []; });
+        this.job = wait(q.ms, next);
+      };
+      this.up = []; next();
+    }
     show(ask, stage, opts) {
-      const d = this.dom; d.ask.textContent = ask; d.stage.innerHTML = stage || ''; d.opts.innerHTML = '';
+      const d = this.dom; stop(this.ticker); d.stage.onpointerdown = d.stage.onpointermove = d.stage.onpointerup = d.stage.onpointercancel = null; d.stage.classList.toggle('drag', !!this.q.drag);
+      d.ask.textContent = ask; d.stage.innerHTML = stage || ''; d.opts.innerHTML = '';
       d.opts.className = 'opts ' + (this.q.skin || '') + (this.letters && this.q.corner ? ' beside-key' : '');
       opts.forEach((o, i) => {
         const b = el('button', 'opt', o); b.type = 'button'; b.setAttribute('aria-label', 'Answer ' + LETTERS[i]);
@@ -233,16 +253,20 @@
       if (!this.open || paused || this.over) return;
       const q = this.q, b = this.dom.opts.children[i];
       if (q.kind === 'time') { stop(this.job); return this.finish(i === q.answer[0] && (this.lit === i || this.grace && this.late === i), b); }
+      if (q.kind === 'pop') { // an empty hole does nothing
+        if (this.taps.includes(i) || !this.up.includes(i) && !this.before.includes(i)) return;
+        if (!q.answer.includes(i)) return this.finish(false, b);
+      }
       if (q.kind === 'do') return this.act(i, b);
       if (q.kind === 'pick') return this.finish(i === q.answer[0], b);
-      if (q.kind === 'set') {
+      if (q.kind === 'set' || q.kind === 'pop') {
         if (this.taps.includes(i)) return;
         if (!q.answer.includes(i)) return this.finish(false, b);
       } else {
         if (q.answer[this.taps.length] !== i) return this.finish(false, b);
         sound('pad', i); b.classList.remove('blip'); void b.offsetWidth; b.classList.add('blip');
       }
-      this.taps.push(i); if (q.kind === 'set') { b.classList.add('held'); sound('tap'); }
+      this.taps.push(i); if (q.kind === 'set' || q.kind === 'pop') { b.classList.add('held'); sound('tap'); }
       if (this.taps.length === q.answer.length) this.finish(true, b);
     }
     /* Hands-on games: change the board, redraw what moved, and see if it is solved. */
@@ -260,7 +284,7 @@
       sound('tap');
     }
     finish(ok, b) {
-      this.open = false; this.asked++;
+      this.open = false; this.asked++; stop(this.job); stop(this.ticker);
       const kids = this.dom.opts.children;
       if (ok) {
         const step = this.scale === 'team' ? 1 + 0.15 * (this.level - this.start) : 0.5 + 0.5 * this.level;
@@ -290,7 +314,7 @@
       if (i >= 0 && i < this.dom.opts.children.length) this.tap(i);
     }
     press() { if (this.cur >= 0) this.tap(this.cur); else this.move(0, 0); }
-    end() { this.over = true; this.open = false; stop(this.job); }
+    end() { this.over = true; this.open = false; stop(this.job); stop(this.ticker); }
   }
 
   /* ---------- home ---------- */
@@ -327,7 +351,7 @@
   const icons = {};
   function icon(g) {
     if (!icons[g.id]) {
-      const q = g.make(3);
+      const q = g.icon ? { stage: g.icon() } : g.make(3);
       icons[g.id] = g.id === 'lights' ? A.svg(100, 100, range(9).map(i => `<rect x="${8 + i % 3 * 29}" y="${8 + Math.floor(i / 3) * 29}" width="25" height="25" rx="5" fill="${[1, 3, 8].includes(i) ? '#FFC21A' : '#16324F'}"/>`).join(''))
         : g.id === 'robot' ? A.svg(100, 100, A.robotIn(0))
         : g.id === 'wanted' ? A.svg(200, 100, A.at(0, 0, 100, A.moteIn({ body: 'round', color: 'blue', top: 'leaf', mark: 'plain', eyes: 2 })) + A.at(112, 14, 76, A.snackIn('apple')))
