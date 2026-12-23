@@ -12,7 +12,7 @@ const INPUTS = { phone: 'Monitor', touch: 'Touch smartboard', mouse: 'Monitor', 
     await p.goto(url); await p.click(`.seg:text-is("${mode}")`);
     if (shots && input === 'phone') await p.screenshot({ path: `${shots}/p-home.png` });
     if (shots && input === 'letters') { await p.screenshot({ path: `${shots}/m-home.png` }); await p.click('.m1'); await p.screenshot({ path: `${shots}/m-setup.png` }); await p.keyboard.press('Escape'); }
-    await p.click('.m3'); await p.click('.card'); await p.click('.ready .big'); await p.waitForTimeout(2500);
+    await p.click('.m3'); await p.click('.card'); await p.click('.rank'); await p.click('.ready .big'); await p.waitForTimeout(2500);
     let played = 0;
     const games = await p.evaluate(() => Games.GAMES.map(g => g.id));
     for (const id of games) for (let L = 1; L <= 7; L++) {

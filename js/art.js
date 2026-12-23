@@ -90,6 +90,20 @@
     return `<g stroke="${INK}" stroke-width="3" stroke-linejoin="round">${s}</g>`;
   }
 
+  /* One badge for each difficulty rank, from egg to phoenix. */
+  const eye = (x, y) => `<circle cx="${x}" cy="${y}" r="4" fill="${INK}" stroke="none"/>`;
+  const beak = (x, y, s) => `<path d="M${x} ${y - 5 * s} ${x + 15 * s} ${y} ${x} ${y + 5 * s}Z" fill="#FF7A4D"/>`;
+  const RANK_ART = [
+    '<path d="M50 14C70 14 80 44 80 60a30 30 0 0 1-60 0C20 44 30 14 50 14Z" fill="#FFF4D9"/><g fill="#F0B79B" stroke="none"><circle cx="40" cy="44" r="5"/><circle cx="60" cy="58" r="6"/><circle cx="42" cy="70" r="4"/></g>',
+    `<circle cx="50" cy="42" r="25" fill="#FFC21A"/>${eye(57, 38)}${beak(72, 44, 0.9)}<path d="M18 52 30 62 40 52 50 62 60 52 70 62 82 52C84 78 68 92 50 92 32 92 16 78 18 52Z" fill="#FFF4D9"/>`,
+    `<path d="M16 62 6 50 26 52Z" fill="#1E8A50"/><circle cx="48" cy="54" r="32" fill="#2FA866"/><path d="M42 24 46 8 54 22Z" fill="#FFC21A"/>${eye(60, 46)}${beak(78, 52, 1)}<path d="M28 54Q36 76 52 64Q44 52 28 54Z" fill="#1E8A50"/>`,
+    `<path d="M20 62 2 78 28 80Z" fill="#1F62C7"/><ellipse cx="50" cy="58" rx="34" ry="24" fill="#3B86F0"/><path d="M54 54 26 12 72 44Z" fill="#8DBBFF"/>${eye(70, 52)}${beak(82, 58, 1)}`,
+    `<path d="M26 58 2 46 8 60 2 74Z" fill="#6B3BB0"/><path d="M22 58C40 42 66 44 84 56 66 72 40 74 22 58Z" fill="#9259DB"/><path d="M58 50 14 10 40 52Z" fill="#C9A8F5"/><path d="M54 64 22 94 42 60Z" fill="#C9A8F5"/>${eye(70, 54)}${beak(82, 57, 0.9)}`,
+    `<path d="M50 40 4 14 12 48 34 62ZM50 40 96 14 88 48 66 62Z" fill="#A35A2A"/><path d="M36 74 50 94 64 74Z" fill="#7A3F1B"/><path d="M50 22C66 22 70 40 68 58 66 76 58 82 50 82 42 82 34 76 32 58 30 40 34 22 50 22Z" fill="#C98A4B"/><path d="M37 38 47 42M63 38 53 42"/>${eye(42, 46)}${eye(58, 46)}<path d="M44 52H56L50 66Z" fill="#FFC21A"/>`,
+    `<path d="M50 44 2 34 14 20 6 6 34 16ZM50 44 98 34 86 20 94 6 66 16Z" fill="#FF7A4D"/><path d="M50 70 26 96 40 90 50 98 60 90 74 96Z" fill="#FFC21A"/><path d="M50 20C64 20 70 40 68 56 66 72 58 78 50 78 42 78 34 72 32 56 30 40 36 20 50 20Z" fill="#E5483D"/><path d="M40 22 38 4 48 14 54 2 58 14 66 8 60 24Z" fill="#FFC21A"/>${eye(42, 42)}${eye(58, 42)}<path d="M44 48H56L50 60Z" fill="#FFC21A"/>`
+  ];
+  const rank = level => svg(100, 100, `<g stroke="${INK}" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">${RANK_ART[level - 1]}</g>`);
+
   /* Tok the woodpecker, the host. */
   const mascot = svg(220, 260, `
     <g stroke="${INK}" stroke-width="6" stroke-linejoin="round" stroke-linecap="round">
@@ -102,5 +116,5 @@
       <path d="M56 124C48 152 58 184 86 194 98 170 92 136 56 124Z" fill="#12866F"/>
       </g><path d="M96 224V246H112M124 220V246H140" fill="none" stroke="#FF7A4D" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>`);
 
-  window.Art = { INK, COLORS, COLOR_NAMES, SHAPE_NAMES, MOTE, SNACK_NAMES, svg, at, esc, text, shape, shapeIn, mote, moteIn, fishIn, snackIn, robotIn, pieIn, mascot };
+  window.Art = { INK, COLORS, COLOR_NAMES, SHAPE_NAMES, MOTE, SNACK_NAMES, svg, at, esc, text, shape, shapeIn, mote, moteIn, fishIn, snackIn, robotIn, pieIn, rank, mascot };
 })();

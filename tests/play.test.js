@@ -17,7 +17,7 @@ const sizes = { board: [1920, 1080], laptop: [1280, 720], phone: [844, 390], tal
     await p.click('.ready .big'); await p.waitForTimeout(2600); await shot('race');
     /* every game and level: do all answers fit, and are they big enough to tap? */
     for (const n of [1, 2, 4]) {
-      if (n === 1) { await p.keyboard.press('Escape'); await p.click('text=Stop this game'); await p.goto(url); await p.click('.m3'); await shot('practice'); await p.click('.card'); await p.click('.ready .big'); await p.waitForTimeout(2600); }
+      if (n === 1) { await p.keyboard.press('Escape'); await p.click('text=Stop this game'); await p.goto(url); await p.click('.m3'); await shot('practice'); await p.click('.card'); await shot('level'); await p.click('.rank'); await p.click('.ready .big'); await p.waitForTimeout(2600); }
       else { await p.goto(url); await p.click('text=Touch smartboard'); await p.click('.m1'); await p.click(`.seg:text-is("${n}")`); await p.click('.box > .big'); await p.click('.card'); await p.click('.ready .big'); await p.waitForTimeout(2600); await shot('teams' + n); }
       const r = await p.evaluate(() => {
         const x = Thunk.panels()[0], out = [];
@@ -62,7 +62,7 @@ const sizes = { board: [1920, 1080], laptop: [1280, 720], phone: [844, 390], tal
   };
   /* a whole Brain Check by keyboard, with a pause */
   const check = async () => {
-    const p = await open(); await p.click('.m2'); await p.click('.box > .big');
+    const p = await open(); await p.click('.m2'); await p.click('.rank');
     for (let i = 0; i < 5; i++) {
       await p.click('.ready .big', { timeout: 60000 }); await p.waitForTimeout(2400);
       if (i === 0) {

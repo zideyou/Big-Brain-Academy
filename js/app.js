@@ -1,7 +1,7 @@
 /* Thunk! screens, question panels, scoring and input. */
 (function () {
   'use strict';
-  const A = window.Art, { SKILLS, GAMES, LEVELS, pick, range } = window.Games;
+  const A = window.Art, { SKILLS, GAMES, LEVELS, RANKS, pick, range } = window.Games;
   const app = document.getElementById('app'), over = document.getElementById('over');
   const TEAM = [
     { name: 'Orange', color: '#FF7A4D' }, { name: 'Blue', color: '#6AA8FF' },
@@ -105,7 +105,28 @@
     });
     box.append(r); return box;
   }
-  const levelItems = LEVELS.map((l, i) => [i + 1, l]);
+  /* The seven difficulty cards, used before every way of playing. */
+  function levelCards(value, choose, extra) {
+    const grid = el('div', 'ranks');
+    RANKS.forEach((name, i) => {
+      const more = extra && extra(i + 1);
+      const b = button('rank', `<span class="pic">${A.rank(i + 1)}</span><b>${name}</b><small>${LEVELS[i]}</small>${more ? `<em>${more}</em>` : ''}`, () => choose(i + 1));
+      b.setAttribute('aria-pressed', i + 1 === value); grid.append(b);
+    });
+    return grid;
+  }
+  /* The same cards on top of the current screen, for one team. */
+  function levelSheet(title, value, choose) {
+    const before = back, sheet = el('div', 'sheet'), box = el('div', 'box wide'), h = el('h2'); h.textContent = title;
+    const close = () => { sheet.remove(); back = before; };
+    box.append(h, levelCards(value, v => { close(); choose(v); }), button('ghost dark', 'Cancel', close));
+    sheet.append(box); over.append(sheet); back = close; box.querySelector('[aria-pressed=true]').focus();
+  }
+  const levelLabel = v => `<span class="pic">${A.rank(v)}</span><span><b>${RANKS[v - 1]}</b><small>${LEVELS[v - 1]}</small></span>`;
+  function levelButton(who, get, set) {
+    const b = button('lvl', levelLabel(get()), () => levelSheet('Difficulty for ' + who(), get(), v => { set(v); b.innerHTML = levelLabel(v); b.focus(); }));
+    return b;
+  }
 
   /* ---------- a question panel: one team or player ---------- */
   class Panel {
@@ -113,14 +134,21 @@
       Object.assign(this, { score: 0, right: 0, asked: 0, streak: 0, slips: 0, start: 1, floor: 1 }, opts);
       this.level = this.top = this.start;
       this.el = el('section', 'panel'); this.el.style.setProperty('--team', this.color);
-      this.el.innerHTML = '<div class="phead"><b class="who"></b><span class="pips"></span><b class="pts">0</b></div><p class="ask" aria-live="polite"></p><div class="play"><div class="stage"></div><div class="opts"></div></div>';
+      this.el.innerHTML = '<div class="phead"><b class="who"></b><span class="rankname"></span><span class="pips"></span><b class="pts">0</b></div><p class="ask" aria-live="polite"></p><div class="play"><div class="stage"></div><div class="opts"></div></div>';
       const q = s => this.el.querySelector(s);
-      this.dom = { ask: q('.ask'), play: q('.play'), stage: q('.stage'), opts: q('.opts'), pts: q('.pts'), pips: q('.pips') };
+      this.dom = { ask: q('.ask'), play: q('.play'), stage: q('.stage'), opts: q('.opts'), pts: q('.pts'), pips: q('.pips'), rank: q('.rankname') };
       q('.who').textContent = this.name; this.pips();
     }
     pips() {
       this.dom.pips.innerHTML = range(7).map(i => `<i class="${i < this.level ? 'on' : ''}"></i>`).join('');
-      this.dom.pips.setAttribute('aria-label', 'Level ' + this.level + ', ' + LEVELS[this.level - 1]);
+      this.dom.pips.setAttribute('aria-label', 'Level ' + this.level + ' of 7');
+      this.dom.rank.textContent = RANKS[this.level - 1];
+    }
+    /* Moving up or down is announced, so the class sees questions change. */
+    shift(by) {
+      this.level += by; this.top = Math.max(this.top, this.level); this.pips();
+      const n = el('div', 'shift ' + (by > 0 ? 'up' : 'down'), `<span class="pic">${A.rank(this.level)}</span><b>${by > 0 ? 'Harder!' : 'Easier'} ${RANKS[this.level - 1]}</b>`);
+      this.el.firstChild.append(n); wait(1300, () => n.remove());
     }
     next() {
       if (this.over) return;
@@ -213,12 +241,12 @@
         this.right++; this.streak++; this.slips = 0; this.score += pts; this.dom.pts.textContent = this.score;
         this.q.answer.forEach(i => kids[i].classList.add('good'));
         const pop = el('span', 'pop', '+' + pts); this.el.append(pop); wait(800, () => pop.remove());
-        if (this.streak % 3 === 0 && this.level < 7) { this.level++; this.top = Math.max(this.top, this.level); this.pips(); sound('up'); } else sound('right');
+        if (this.streak % 3 === 0 && this.level < 7) { this.shift(1); sound('up'); } else sound('right');
         this.job = wait(480, () => this.next());
       } else {
         this.streak = 0; b.classList.add('bad'); sound('wrong');
         this.q.answer.forEach((i, k) => { kids[i].classList.add('show'); if (this.q.kind === 'order') kids[i].dataset.n = (kids[i].dataset.n ? kids[i].dataset.n + ' ' : '') + (k + 1); });
-        if (++this.slips >= 2 && this.level > this.floor) { this.level--; this.slips = 0; this.pips(); }
+        if (++this.slips >= 2 && this.level > this.floor) { this.shift(-1); this.slips = 0; }
         this.job = wait(1400, () => this.next());
       }
       if (this.onScore) this.onScore();
@@ -262,7 +290,7 @@
       [...rail.children].forEach((b, i) => b.setAttribute('aria-pressed', SKILLS[i] === skill));
       cards.innerHTML = '';
       gamesOf(skill).forEach(g => {
-        const best = o.best && store.best[g.id];
+        const mine = o.best ? Object.values(bests(g)) : [], best = mine.length && Math.max(...mine);
         cards.append(button('card', `<span class="pic">${icon(g)}</span><b>${g.name}</b><small>${best ? 'Best ' + best : g.how}</small>`, () => o.choose(g, skill)));
       });
     };
@@ -307,7 +335,7 @@
     let left = o.seconds * 1000, shown = -1;
     const draw = () => { const n = Math.ceil(left / 1000); if (n !== shown) { shown = n; num.textContent = n; clock.classList.toggle('low', n <= 5); if (n <= 5 && n > 0) sound('tick'); } fill.style.transform = `scaleX(${left / o.seconds / 1000})`; };
     const intro = el('div', 'sheet ready');
-    intro.innerHTML = `<div class="box"><p class="tag">${skill.name}</p><h2>${o.game.name}</h2><div class="pic">${icon(o.game)}</div><p>${o.game.how}</p></div>`;
+    intro.innerHTML = `<div class="box"><p class="tag">${skill.name}</p><h2>${o.game.name}</h2><div class="pic">${icon(o.game)}</div><p>${o.game.how}</p><p class="at">${o.players.map(p => `<span style="--team:${p.color}">${o.players.length > 1 ? A.esc(p.name) + ': ' : 'Starts at '}<b>${RANKS[p.start - 1]}</b></span>`).join('')}</p></div>`;
     if (o.lead) { const l = el('p', 'lead'); l.textContent = o.lead; intro.firstChild.prepend(l); }
     num.textContent = o.seconds;
     const go = button('big', 'Start', () => {
@@ -340,21 +368,29 @@
   /* ---------- practice ---------- */
   function practice(skill) {
     const s = screen('pick', home); s.append(topbar('Practice', home));
-    s.append(chooser('Start at', levelItems, store.level, v => { store.level = v; save(); }, 'line'));
-    picker(s, { best: true, skill, choose: solo });
+    picker(s, { best: true, skill, choose: soloLevel });
   }
-  const MEDALS = [[1200, 'Platinum'], [800, 'Gold'], [500, 'Silver'], [250, 'Bronze']];
-  const medal = v => (MEDALS.find(m => v >= m[0]) || [0, 'Good start'])[1];
+  /* Best scores are kept for each game at each difficulty. */
+  const bests = g => { const b = store.best[g.id]; return typeof b === 'object' && b ? b : b ? { [store.level]: b } : {}; };
+  function soloLevel(g) {
+    const out = () => practice(skillOf(g)), s = screen('setup level', out); s.append(topbar(g.name, out));
+    const box = el('div', 'box wide', '<h2>Choose a difficulty</h2><p>Three right in a row makes the questions harder. Two misses in a row makes them easier.</p>'), got = bests(g);
+    box.append(levelCards(store.level, v => { store.level = v; save(); solo(g); }, v => got[v] ? `${medal(got[v], v)} ${got[v]}` : ''));
+    s.append(box); box.querySelector('[aria-pressed=true]').focus();
+  }
+  /* A medal means the same at every difficulty: it compares the score with a steady minute that started there. */
+  const MEDALS = [[1.25, 'Platinum'], [0.9, 'Gold'], [0.6, 'Silver'], [0.3, 'Bronze']];
+  const medal = (v, start) => (MEDALS.find(m => v >= m[0] * 150 * (1 + Math.min(7, start + 1.5))) || [0, 'Good start'])[1];
   function solo(g) {
-    const out = () => practice(skillOf(g));
+    const start = store.level, out = () => practice(skillOf(g));
     round({
-      game: g, seconds: 60, quit: out, players: [{ name: 'You', color: skillOf(g).color, start: store.level }],
+      game: g, seconds: 60, quit: out, players: [{ name: 'You', color: skillOf(g).color, start }],
       done: ([p]) => {
-        const old = store.best[g.id] || 0, m = medal(p.score);
-        if (p.score > old) { store.best[g.id] = p.score; save(); }
+        const all = bests(g), old = all[start] || 0, m = medal(p.score, start);
+        if (p.score > old) { all[start] = p.score; store.best[g.id] = all; save(); }
         const s = screen('result', out);
-        const box = el('div', 'box wide', `<p class="tag">${g.name}</p><div class="medal ${m.split(' ')[0].toLowerCase()}">${m}</div><p class="huge">${p.score}</p><p>${p.score > old && old ? 'New best! It was ' + old + '.' : old > p.score ? 'Your best is ' + old + '.' : 'That is your score to beat.'}</p><p>${p.right} right out of ${p.asked}. Highest level: ${LEVELS[p.top - 1]}.</p>`);
-        const r = el('div', 'row'); r.append(button('big', 'Play again', () => solo(g)), button('ghost dark', 'Choose another', out)); box.append(r); s.append(box); r.firstChild.focus();
+        const box = el('div', 'box wide', `<p class="tag">${g.name}, ${RANKS[start - 1]}</p><div class="medal ${m.split(' ')[0].toLowerCase()}">${m}</div><p class="huge">${p.score}</p><p>${p.score > old && old ? 'New best! It was ' + old + '.' : old > p.score ? 'Your best is ' + old + '.' : 'That is your score to beat.'}</p><p>${p.right} right out of ${p.asked}. Highest difficulty reached: ${RANKS[p.top - 1]}.</p>`);
+        const r = el('div', 'row'); r.append(button('big', 'Play again', () => solo(g)), button('ghost dark', 'Change difficulty', () => soloLevel(g)), button('ghost dark', 'Choose another', out)); box.append(r); s.append(box); r.firstChild.focus();
       }
     });
   }
@@ -362,10 +398,9 @@
   /* ---------- brain check ---------- */
   function checkSetup() {
     const s = screen('setup', home); s.append(topbar('Brain Check', home));
-    const box = el('div', 'box wide', '<h2>Five skills, five games</h2><p>You get one surprise game from each skill, 45 seconds each. Three right in a row moves you up a level.</p>');
-    box.append(chooser('Start at', levelItems, store.level, v => { store.level = v; save(); }));
+    const box = el('div', 'box wide', '<h2>Five skills, five games</h2><p>You get one surprise game from each skill, 45 seconds each. Three right in a row makes the questions harder. Choose a difficulty to begin.</p>');
     if (store.check) box.append(el('p', '', 'Best score on this device: ' + store.check));
-    box.append(button('big', 'Begin', () => { const list = SKILLS.map(k => pick(gamesOf(k))); check(list, []); })); s.append(box);
+    box.append(levelCards(store.level, v => { store.level = v; save(); check(SKILLS.map(k => pick(gamesOf(k))), []); })); s.append(box); box.querySelector('[aria-pressed=true]').focus();
   }
   function check(list, got) {
     const g = list[got.length];
@@ -384,7 +419,7 @@
 
   /* ---------- team race ---------- */
   function raceSetup() {
-    const c = store.race = Object.assign({ teams: 2, style: 'together', rounds: 5, seconds: 45, names: TEAM.map(t => t.name), levels: [1, 1, 1, 1] }, store.race);
+    const c = store.race = Object.assign({ teams: 2, style: 'together', rounds: 5, seconds: 45, names: TEAM.map(t => t.name), levels: [1, 1, 1, 1], even: true }, store.race);
     const s = screen('setup', home); s.append(topbar('Team Race', home));
     if (c.screen !== store.screen) { c.screen = store.screen; c.style = onMonitor() ? 'turns' : 'together'; save(); }
     const box = el('div', 'box wide'), teams = el('div', 'teams');
@@ -394,9 +429,7 @@
         const t = el('div', 'team'); t.style.setProperty('--team', TEAM[i].color);
         const name = el('input'); name.value = c.names[i]; name.maxLength = 14; name.setAttribute('aria-label', 'Team ' + (i + 1) + ' name');
         name.addEventListener('input', () => { c.names[i] = name.value.trim() || TEAM[i].name; save(); });
-        const lv = el('select'); lv.setAttribute('aria-label', 'Team ' + (i + 1) + ' level');
-        LEVELS.forEach((l, k) => { const op = el('option'); op.value = k + 1; op.textContent = l; lv.append(op); });
-        lv.value = c.levels[i]; lv.addEventListener('change', () => { c.levels[i] = +lv.value; save(); });
+        const lv = levelButton(() => c.names[i], () => c.levels[i], v => { c.levels[i] = v; save(); });
         t.append(name, lv); teams.append(t);
       });
     };
@@ -411,7 +444,8 @@
         : onMonitor() ? 'This one needs a keyboard, not a phone. Team 1 uses W A S D and Space, team 2 uses the arrow keys and Enter.' : 'Every team has its own side of the board and taps its own answers.';
     };
     box.append(chooser('Teams', [[2, '2'], [3, '3'], [4, '4']], c.teams, set('teams')), teams, styles, note);
-    const two = el('div', 'pair'); two.append(chooser('Rounds', [[3, '3'], [5, '5'], [7, '7']], c.rounds, set('rounds')), chooser('Seconds each', [[30, '30'], [45, '45'], [60, '60'], [90, '90']], c.seconds, set('seconds')));
+    const two = el('div', 'pair'); two.append(chooser('Rounds', [[3, '3'], [5, '5'], [7, '7']], c.rounds, set('rounds')), chooser('Seconds each', [[30, '30'], [45, '45'], [60, '60'], [90, '90']], c.seconds, set('seconds')),
+      chooser('Runaway winner moves up a difficulty', [[true, 'Yes'], [false, 'No']], c.even, set('even')));
     draw(); how();
     box.append(two, button('big', 'Choose the first game', () => racePick({ cfg: JSON.parse(JSON.stringify(c)), round: 1, totals: range(c.teams).map(() => 0) })));
     s.append(box);
@@ -427,16 +461,28 @@
     if (m.round > 1) { const low = Math.min(...m.totals); who = m.cfg.names[m.totals.indexOf(low)] + ' picks the next game.'; }
     const p = el('p'); p.textContent = who;
     line.append(p, button('big small', 'Surprise us', () => race(m, pick(GAMES.filter(g => g !== m.game)))));
-    s.append(line); picker(s, { skill: m.skill, choose: (g, k) => { m.skill = k; race(m, g); } });
+    const now = el('div', 'lineup');
+    range(m.cfg.teams).forEach(i => {
+      const t = el('div', 'team'), n = el('b', 'who'); t.style.setProperty('--team', TEAM[i].color); n.textContent = m.cfg.names[i];
+      t.append(n, levelButton(() => m.cfg.names[i], () => m.cfg.levels[i], v => { m.cfg.levels[i] = v; })); now.append(t);
+    });
+    s.append(line, now); picker(s, { skill: m.skill, choose: (g, k) => { m.skill = k; race(m, g); } });
   }
   function race(m, g) {
     m.game = g; const c = m.cfg;
     const player = i => ({ name: c.names[i], color: TEAM[i].color, start: c.levels[i], floor: c.levels[i], scale: 'team' });
     const quit = () => racePick(m);
-    const finish = got => { m.totals = m.totals.map((t, i) => t + got[i]); raceScore(m, got); };
+    const finish = got => { m.totals = m.totals.map((t, i) => t + got[i]); even(m, got); raceScore(m, got); };
     if (c.style === 'together') return round({ game: g, seconds: c.seconds, quit, players: range(c.teams).map(player), done: ps => finish(ps.map(p => p.score)) });
     const go = got => got.length === c.teams ? finish(got) : round({ game: g, seconds: c.seconds, quit, lead: c.names[got.length] + ', you’re up!', players: [player(got.length)], done: ([p]) => go(got.concat(p.score)) });
     go([]);
+  }
+  /* If one team wins a round by half as much again, it starts the next one a step harder. */
+  function even(m, got) {
+    m.moved = null;
+    const order = range(got.length).sort((a, b) => got[b] - got[a]), a = order[0];
+    if (!m.cfg.even || m.round >= m.cfg.rounds || m.cfg.levels[a] >= 7 || got[a] <= got[order[1]] * 1.5) return;
+    m.cfg.levels[a]++; m.moved = `${m.cfg.names[a]} won by a lot, so they start the next game at ${RANKS[m.cfg.levels[a] - 1]}.`;
   }
   function raceScore(m, got) {
     const end = m.round >= m.cfg.rounds, s = screen('result' + (end ? ' final' : ''), home);
@@ -444,6 +490,7 @@
     const box = el('div', 'box wide');
     box.innerHTML = `<p class="tag">${end ? 'Final score' : m.game.name}</p><h2></h2>${board(m, got)}`;
     box.querySelector('h2').textContent = end ? (won.length > 1 ? 'It’s a tie: ' + won.join(' and ') : won[0] + ' wins!') : `After round ${m.round}`;
+    if (m.moved && !end) { const p = el('p'); p.textContent = m.moved; box.append(p); }
     const r = el('div', 'row');
     if (end) { box.prepend(el('div', 'tok', A.mascot)); r.append(button('big', 'Race again', raceSetup), button('ghost dark', 'Home', home)); sound('end'); }
     else r.append(button('big', 'Next round', () => { m.round++; racePick(m); }), button('ghost dark', 'End the race here', () => { m.round = m.cfg.rounds; raceScore(m, got); }));

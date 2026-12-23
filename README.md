@@ -10,7 +10,7 @@ Thunk! is an original game. It is not made by, or connected to, Nintendo.
 2. Under **Build and deployment**, choose **Deploy from a branch**.
 3. Pick the branch **main** and the folder **/ (root)**, then press **Save**.
 
-After a minute or two the game is at <https://zideyou.github.io/Big-Brain-Academy/>.
+After a minute or two the game is at <https://zideyou.github.io/Thunk/>.
 
 ## Ways to play
 
@@ -30,7 +30,13 @@ After a minute or two the game is at <https://zideyou.github.io/Big-Brain-Academ
 | Count | Gap Math, Big Bite, Snack Stall, Slice It |
 | Picture | Same But Turned, Fold and Poke, Bird's-Eye View, Robot Route |
 
-There are seven levels: Grade 2, 3, 4, 5, 6, Junior high and Challenge. Three right answers in a row moves a player up. Two misses in a row moves them down, but never below where they started. The grade names are a guide, not a test result.
+## Difficulty
+
+| Egg | Hatchling | Fledgling | Flyer | Swift | Hawk | Phoenix |
+| --- | --- | --- | --- | --- | --- | --- |
+| Grade 2 | Grade 3 | Grade 4 | Grade 5 | Grade 6 | Junior high | Challenge |
+
+You choose a difficulty before every Practice game and Brain Check. In a Team Race each team has its own, and you can change it before each round. Three right answers in a row makes the questions harder. Two misses in a row makes them easier, but a team never drops below the difficulty it chose. A team that wins a round by a lot starts the next one a step harder, unless you switch that off. The grades are a guide, not a test result.
 
 ## Controls
 
@@ -45,6 +51,6 @@ Choose **Touch smartboard** or **Monitor** on the first screen. Monitor mode is 
 
 There is nothing to build or install: open `index.html`. Questions are made in `js/games.js`, pictures in `js/art.js`, and screens and scoring in `js/app.js`. Best scores and settings stay on the device that was used.
 
-Checks: `node tests/questions.test.js`, and `node tests/inputs.test.js` and `node tests/play.test.js` (both need Playwright).
+Checks: `node tests/questions.test.js`, and `inputs.test.js`, `levels.test.js` and `play.test.js` in the same folder (these need Playwright).
 
 The Grandstander font is used under the SIL Open Font License (`assets/FONT-LICENSE.txt`).
