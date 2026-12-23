@@ -17,7 +17,8 @@ After a minute or two the game is at <https://zideyou.github.io/Thunk/>.
 | Mode | What happens |
 | --- | --- |
 | Team Race | 2 to 4 teams. **All together** gives each team its own side of the screen. **Take turns** suits a monitor or a casting phone. Each team can start at its own difficulty. |
-| Points goal | In Team Race, choose **Points goal** and the points needed to win, from 50 up. The race ends after the round in which a team gets there. |
+| Points goal | How a Team Race round is won, unless you choose **Most points in the time**. The first team to the goal wins the round, and the team with the most rounds wins the game. Pick 200 to 2000 points, or type any number from 50 up. In turns, each team races to the goal alone and the fastest one wins the round. |
+| Rounds | A slider in Team Race, from 1 to 15. |
 | Spinning wheel | In Team Race, let the wheel choose the games. It shows ten games, two from each skill. |
 | Brain Check | One surprise game from each skill, then a score for all five. |
 | Practice | Pick any game, play for 60 seconds and beat your best. |
@@ -39,6 +40,10 @@ After a minute or two the game is at <https://zideyou.github.io/Thunk/>.
 | Level 1 | Level 2 | Level 3 | Level 4 | Level 5 | Level 6 | Level 7 |
 
 You choose a difficulty before every Practice game and Brain Check. In a Team Race each team has its own, and you can change it before each round. Three right answers in a row makes the questions harder. Two misses in a row makes them easier, but a team never drops below the difficulty it chose. A team that wins a round by a lot starts the next one a step harder, unless you switch that off. As a rough guide for teachers, level 1 suits Grade 2, level 5 suits Grade 6 and level 6 suits junior high. The game does not show grades.
+
+## Points in a Team Race
+
+Faster answers earn more. Each question starts at double points, and the bonus drains away while the team thinks. The bar at the top of each team's side shows what the answer is worth right now. If a round to a points goal drags on, press **Pause**, then **End this round now**, and the team in front wins it.
 
 ## Controls
 

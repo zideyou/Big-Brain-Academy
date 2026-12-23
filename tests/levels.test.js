@@ -23,7 +23,7 @@ const url = 'file://' + path.join(__dirname, '../index.html'), shots = process.a
     const p = await open(1920, 1080); await p.click('text=Touch smartboard'); await p.click('.m1');
     await p.click('.teams .lvl >> nth=1'); if (shots) await p.screenshot({ path: `${shots}/l-sheet.png` });
     await p.click('.sheet .rank >> nth=5'); if (shots) await p.screenshot({ path: `${shots}/l-setup.png` });
-    await p.click('.seg:text-is("30")'); await p.click('.box > .big');
+    await p.click('text=Most points in the time'); await p.click('.seg:text-is("30")'); await p.click('.box > .big');
     await p.click('.lineup .lvl >> nth=0'); await p.click('.sheet .rank >> nth=2'); if (shots) await p.screenshot({ path: `${shots}/l-pick.png` });
     await p.click('.card'); if (shots) await p.screenshot({ path: `${shots}/l-ready.png` }); await p.click('.ready .big'); await p.waitForTimeout(2500);
     assert.deepStrictEqual(await p.evaluate(() => Thunk.panels().map(x => x.level)), [3, 6]);
