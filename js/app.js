@@ -378,38 +378,31 @@
     if (navigator.wakeLock && !document.hidden) navigator.wakeLock.request('screen').then(w => { if (awake) awake.release(); awake = w; }).catch(() => {});
   }
 
-  const clockTime = (ms, exact) => { const t = Math.floor(ms / 100), m = Math.floor(t / 600), sec = Math.floor(t % 600 / 10); return m + ':' + String(sec).padStart(2, '0') + (exact ? '.' + t % 10 : ''); };
-
   /* ---------- a round: one or more panels against the clock, or racing to a points goal ----------
-     With o.goal the round ends when someone gets there. o.beat is the time an earlier team needed, in ms.
-     o.done gets the panels, the time taken, and the panel that reached the goal (if any). */
+     With o.goal the round has no time limit and ends when a panel gets there.
+     o.done gets the panels, and the one that reached the goal (if any). */
   function round(o) {
     const s = screen('round', () => halt()), skill = skillOf(o.game);
     s.style.setProperty('--skill', skill.color); if (o.goal) s.classList.add('chase');
     const bar = el('header', 'bar slim');
     const clock = el('div', o.goal ? 'clock lanes' : 'clock', o.goal ? o.players.map(p => `<span style="--team:${p.color}"><i></i></span>`).join('') + '<b></b>' : '<i></i><b></b>'), fill = clock.firstChild, num = clock.lastChild;
-    let playing = false, spent = 0;
-    const halt = () => pause(o.quit, o.goal && playing ? [o.players.length > 1 ? 'End this round now' : 'End this turn now', () => finish()] : null);
+    let playing = false;
+    const halt = () => pause(o.quit, o.goal && playing ? ['End this round now', () => finish()] : null);
     bar.append(button('ghost', 'Pause', () => halt()), el('h1', '', o.game.name), clock);
     const field = el('div', 'field-of-play n' + o.players.length); s.append(bar, field);
     panels = o.players.map(p => { const x = new Panel(Object.assign({ game: o.game, letters: onMonitor() && o.players.length === 1 }, p)); field.append(x.el); return x; });
     relayout = () => panels.forEach(p => p.layout());
     const lanes = () => panels.forEach((p, i) => { clock.children[i].firstChild.style.transform = `scaleX(${Math.min(1, p.score / o.goal)})`; });
-    let left = o.goal ? o.beat || Infinity : o.seconds * 1000, shown = -1;
-    const draw = o.goal ? () => {
-      if (o.players.length > 1) return;
-      const n = Math.ceil(left / 1000), low = n <= 5; num.textContent = clockTime(spent) + (o.beat ? ' / ' + clockTime(o.beat) : ''); clock.classList.toggle('low', low);
-      if (n !== shown) { shown = n; if (low && n > 0) sound('tick'); }
-    } : () => { const n = Math.ceil(left / 1000); if (n !== shown) { shown = n; num.textContent = n; clock.classList.toggle('low', n <= 5); if (n <= 5 && n > 0) sound('tick'); } fill.style.transform = `scaleX(${left / o.seconds / 1000})`; };
+    let left = o.goal ? Infinity : o.seconds * 1000, shown = -1;
+    const draw = o.goal ? lanes : () => { const n = Math.ceil(left / 1000); if (n !== shown) { shown = n; num.textContent = n; clock.classList.toggle('low', n <= 5); if (n <= 5 && n > 0) sound('tick'); } fill.style.transform = `scaleX(${left / o.seconds / 1000})`; };
     const intro = el('div', 'sheet ready');
     intro.innerHTML = `<div class="box"><p class="tag">${skill.name}</p><h2>${o.game.name}</h2><div class="pic">${icon(o.game)}</div><p>${o.game.how}</p><p class="at">${o.players.map(p => `<span style="--team:${p.color}">${o.players.length > 1 ? A.esc(p.name) + ': ' : 'Starts at '}<b>${RANKS[p.start - 1]}</b></span>`).join('')}</p></div>`;
     if (o.lead) { const l = el('p', 'lead'); l.textContent = o.lead; intro.firstChild.prepend(l); }
     if (o.goal) {
-      const l = el('p', 'aimline'); l.textContent = o.players.length > 1 ? `First to ${o.goal} points wins the round. Faster answers earn more.` : `Get to ${o.goal} points as fast as you can.` + (o.beat ? ` Time to beat: ${clockTime(o.beat, true)}.` : ' Faster answers earn more.');
+      const l = el('p', 'aimline'); l.textContent = `First to ${o.goal} points wins the round. Faster answers earn more.`;
       intro.firstChild.append(l);
     }
-    num.textContent = o.goal ? o.players.length > 1 ? 'First to ' + o.goal : '0:00' : o.seconds;
-    if (o.goal) lanes();
+    num.textContent = o.goal ? 'First to ' + o.goal : o.seconds;
     const go = button('big', 'Start', () => {
       intro.innerHTML = '<div class="count"></div>'; const c = intro.firstChild; let n = 3;
       const tick = () => { if (!n) { intro.remove(); sound('go'); begin(); return; } c.innerHTML = `<b>${n}</b>`; sound('tick'); n--; wait(700, tick); };
@@ -421,17 +414,16 @@
       if (!playing) return;
       playing = false; stop(t); panels.forEach(p => p.end()); sound('end');
       const done = el('div', 'sheet', '<div class="count"><b></b></div>'), say = done.querySelector('b');
-      if (first && o.players.length > 1) { done.firstChild.classList.add('words'); done.style.setProperty('--team', first.color); say.textContent = first.name + ' wins the round!'; }
-      else if (first) { done.firstChild.classList.add('words'); say.textContent = `${o.goal} points in ${clockTime(spent, true)}!`; }
+      if (first) { done.firstChild.classList.add('words'); done.style.setProperty('--team', first.color); say.textContent = first.name + ' wins the round!'; }
       else say.textContent = 'Time!';
-      over.append(done); wait(first ? 2200 : 1300, () => o.done(panels, spent, first));
+      over.append(done); wait(first ? 2200 : 1300, () => o.done(panels, first));
     }
     function begin() {
       stayAwake(); playing = true;
-      if (o.goal) panels.forEach(p => { p.onScore = () => { lanes(); if (p.score >= o.goal) finish(p); }; });
+      if (o.goal) panels.forEach(p => { p.onScore = () => { draw(); if (p.score >= o.goal) finish(p); }; });
       panels.forEach(p => p.next());
       t = every(dt => {
-        spent += dt; left = Math.max(0, left - dt); panels.forEach(p => p.think(dt)); draw();
+        left = Math.max(0, left - dt); panels.forEach(p => p.think(dt)); draw();
         if (!left) finish();
       });
     }
@@ -503,8 +495,10 @@
 
   /* ---------- team race ---------- */
   /* A round is won by the first team to a points goal ('goal') or by the clock ('time').
+     Only teams playing together can race to a goal, so taking turns always uses the clock.
      m.totals holds rounds won in a goal race, and points in a timed one. */
   const GOALS = [200, 300, 500, 1000, 2000], MOST_ROUNDS = 15;
+  const winBy = c => c.style === 'turns' ? 'time' : c.win;
   const raceOver = m => m.round >= m.cfg.rounds;
   function raceSetup() {
     if (store.race && !store.race.win) { delete store.race.goal; if (store.race.rounds === 'goal') delete store.race.rounds; } // saved when the goal was for the whole race
@@ -525,15 +519,16 @@
     const set = k => v => { c[k] = v; save(); if (k === 'teams') draw(); how(); };
     const note = el('p', 'note'), styles = el('div');
     const how = () => {
-      aim.hidden = c.win !== 'goal'; clock.hidden = c.win === 'goal'; next.textContent = c.choose === 'wheel' ? 'Go to the wheel' : 'Choose the first game';
+      next.textContent = c.choose === 'wheel' ? 'Go to the wheel' : 'Choose the first game';
       const crowd = onMonitor() && c.teams > 2; // one keyboard only has room for two teams
       if (crowd) c.style = 'turns';
       styles.innerHTML = '';
       styles.append(chooser('How to play', crowd ? [['turns', 'Take turns']] : [['together', 'All together'], ['turns', 'Take turns']], c.style, set('style')));
       note.textContent = c.style === 'turns' ? (onMonitor() ? 'One team plays at a time. They call out a letter and you tap it on your phone.' : 'One team plays at a time and has the whole board.')
         : onMonitor() ? 'This one needs a keyboard, not a phone. Team 1 uses W A S D and Space, team 2 uses the arrow keys and Enter.' : 'Every team has its own side of the board and taps its own answers.';
-      rule.textContent = c.win === 'time' ? 'Every round lasts the same time, and points add up over the whole game.'
-        : (c.style === 'turns' ? 'Each team races to the goal on its own, and the fastest team wins the round.' : 'The first team to the goal wins the round.') + ' The team with the most rounds wins the game.';
+      const race = winBy(c) === 'goal'; ways.hidden = c.style === 'turns'; aim.hidden = !race; clock.hidden = race;
+      rule.textContent = race ? 'The first team to the goal wins the round. The team with the most rounds wins the game.'
+        : (c.style === 'turns' ? 'Every team gets the same time' : 'Every round lasts the same time') + ', and points add up over the whole game.';
       rule.textContent += ' Faster answers earn more points.';
     };
     box.append(chooser('Teams', [[2, '2'], [3, '3'], [4, '4']], c.teams, set('teams')), teams, styles, note);
@@ -549,10 +544,11 @@
     const slid = () => { c.rounds = +knob.value; many.textContent = c.rounds; knob.style.setProperty('--at', (c.rounds - 1) / (MOST_ROUNDS - 1)); };
     knob.addEventListener('input', () => { slid(); save(); }); slid(); slide.append(knob);
     picks.querySelector('.segs').append(own); aim.append(picks);
-    const two = el('div', 'pair'); two.append(slide, chooser('How to win a round', [['goal', 'Race to a points goal'], ['time', 'Most points in the time']], c.win, set('win')), aim, clock, rule,
+    const ways = chooser('How to win a round', [['goal', 'Race to a points goal'], ['time', 'Most points in the time']], c.win, set('win'));
+    const two = el('div', 'pair'); two.append(slide, ways, aim, clock, rule,
       chooser('Who chooses the games', [['teams', 'The teams'], ['wheel', 'Spinning wheel']], c.choose, set('choose')),
       chooser('Runaway winner moves up a difficulty', [[true, 'Yes'], [false, 'No']], c.even, set('even')));
-    const next = button('big', '', () => racePick({ cfg: JSON.parse(JSON.stringify(c)), round: 1, totals: range(c.teams).map(() => 0) }));
+    const next = button('big', '', () => racePick({ cfg: Object.assign(JSON.parse(JSON.stringify(c)), { win: winBy(c) }), round: 1, totals: range(c.teams).map(() => 0) }));
     draw(); how(); box.append(two, next); s.append(box);
   }
   /* gained: what each team did in the round just played, as text. */
@@ -601,31 +597,22 @@
     m.game = g; const c = m.cfg;
     const player = i => ({ name: c.names[i], color: TEAM[i].color, start: c.levels[i], floor: c.levels[i], scale: 'team' });
     const quit = () => racePick(m);
-    /* got: for each team its score, the ms it played, and whether it reached the goal */
-    const finish = got => {
-      if (c.win === 'time') { m.totals = m.totals.map((t, i) => t + got[i].score); m.line = ''; even(m, got); return raceScore(m, got.map(x => '+' + x.score)); }
-      const there = got.filter(x => x.there), fast = Math.min(...there.map(x => x.ms)), top = Math.max(1, ...got.map(x => x.score));
-      const won = range(c.teams).filter(i => there.length ? got[i].there && got[i].ms === fast : got[i].score === top); // nobody got there if the round was ended early
+    const finish = (got, first) => { // got: each team's score. first: the team that reached the goal, if any
+      if (c.win === 'time') { m.totals = m.totals.map((t, i) => t + got[i]); m.line = ''; even(m, got); return raceScore(m, got.map(x => '+' + x)); }
+      const top = Math.max(1, ...got), won = first >= 0 ? [first] : range(c.teams).filter(i => got[i] === top); // nobody got there if the round was ended early
       won.forEach(i => m.totals[i]++);
-      const names = won.map(i => c.names[i]).join(' and ');
-      m.line = !won.length ? 'Nobody won round ' + m.round : names + (won.length > 1 ? ' share round ' : ' wins round ') + m.round; even(m, got);
-      raceScore(m, got.map(x => c.style === 'turns' && x.there ? clockTime(x.ms, true) : x.score + ' points'));
+      m.line = !won.length ? 'Nobody won round ' + m.round : won.map(i => c.names[i]).join(' and ') + (won.length > 1 ? ' share round ' : ' wins round ') + m.round; even(m, got);
+      raceScore(m, got.map(x => x + ' points'));
     };
-    const rules = c.win === 'goal' ? { goal: c.goal } : { seconds: c.seconds };
-    if (c.style === 'together') return round({ game: g, ...rules, quit, players: range(c.teams).map(player), done: (ps, ms, first) => finish(ps.map(p => ({ score: p.score, ms, there: p === first }))) });
-    /* In turns, later teams race against the best time so far. Their turn ends when they can no longer beat it. */
-    const go = got => {
-      if (got.length === c.teams) return finish(got);
-      const times = got.filter(x => x.there).map(x => x.ms);
-      round({ game: g, ...rules, beat: times.length ? Math.min(...times) : 0, quit, lead: c.names[got.length] + ', you’re up!', players: [player(got.length)], done: ([p], ms, first) => go(got.concat({ score: p.score, ms, there: p === first })) });
-    };
+    if (c.style === 'together') return round({ game: g, seconds: c.seconds, goal: c.win === 'goal' ? c.goal : 0, quit, players: range(c.teams).map(player), done: (ps, first) => finish(ps.map(p => p.score), ps.indexOf(first)) });
+    const go = got => got.length === c.teams ? finish(got) : round({ game: g, seconds: c.seconds, quit, lead: c.names[got.length] + ', you’re up!', players: [player(got.length)], done: ([p]) => go(got.concat(p.score)) });
     go([]);
   }
-  /* If one team scores half as fast again as the next best, it starts the next round a step harder. */
+  /* If one team wins a round by half as much again, it starts the next one a step harder. */
   function even(m, got) {
     m.moved = null;
-    const rate = got.map(x => x.score / Math.max(1, x.ms)), order = range(got.length).sort((a, b) => rate[b] - rate[a]), a = order[0];
-    if (!m.cfg.even || raceOver(m) || m.cfg.levels[a] >= 7 || rate[a] <= rate[order[1]] * 1.5) return;
+    const order = range(got.length).sort((a, b) => got[b] - got[a]), a = order[0];
+    if (!m.cfg.even || raceOver(m) || m.cfg.levels[a] >= 7 || got[a] <= got[order[1]] * 1.5) return;
     m.cfg.levels[a]++; m.moved = `${m.cfg.names[a]} won by a lot, so they start the next game at ${RANKS[m.cfg.levels[a] - 1]}.`;
   }
   function raceScore(m, got) {

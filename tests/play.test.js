@@ -49,7 +49,7 @@ const sizes = { board: [1920, 1080], laptop: [1280, 720], phone: [844, 390], tal
   /* a whole race by tapping */
   const race = async style => {
     const p = await open();
-    await p.click('text=Touch smartboard'); await p.click('.m1'); await p.click(`text=${style}`); await p.fill('.slide input', '3'); await p.click('text=Most points in the time'); await p.click('.seg:text-is("30")'); await p.click('.box > .big');
+    await p.click('text=Touch smartboard'); await p.click('.m1'); await p.click(`text=${style}`); await p.fill('.slide input', '3'); if (style === 'All together') await p.click('text=Most points in the time'); await p.click('.seg:text-is("30")'); await p.click('.box > .big');
     await p.evaluate(() => setInterval(() => Thunk.panels().forEach((x, i) => { if (!x.open) return; const a = x.q.answer[x.taps.length], t = a === undefined || Math.random() < 0.1 * (i + 1) ? Math.floor(Math.random() * x.q.opts.length) : a; /* after a slip in a hands-on game, tap anything */ x.dom.opts.children[t].dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true })); }), 90));
     for (let r = 0; r < 3; r++) {
       await p.click('text=Spin the wheel'); await p.click('.verdict .big'); const said = await (await p.waitForSelector('.verdict .big:text-is("Play it")', { timeout: 15000 })).evaluate(b => b.closest('.verdict').querySelector('h2').textContent);
@@ -100,20 +100,22 @@ const sizes = { board: [1920, 1080], laptop: [1280, 720], phone: [844, 390], tal
     const end = await p.innerText('.box'); if (!end.includes('Blue wins the game') || !end.includes('2 won') || !end.includes('1 won')) bad.push('two rounds of three should win the game: ' + end);
     if (shots) await p.screenshot({ path: `${shots}/goal-final.png` });
   };
-  /* in turns, the fastest team to the goal wins, and a turn ends once it is too slow */
+  /* teams taking turns get the same time each, and are never offered a points goal */
   const turns = async () => {
-    const p = await open(); await p.click('text="Monitor"'); await p.click('.m1'); await p.click('.seg:text-is("3")'); await p.fill('.slide input', '1'); await p.fill('.aim input', '100'); await p.click('.box > .big'); await p.click('.card');
-    const turn = async (slow, play) => {
-      const sheet = await p.innerText('.ready'); if (shots) await p.screenshot({ path: `${shots}/turn-ready.png` });
-      await p.click('.ready .big'); await p.waitForFunction(() => Thunk.panels()[0].open); await p.waitForTimeout(slow);
-      if (shots) await p.screenshot({ path: `${shots}/turn-${slow}.png` });
-      if (play) await p.evaluate(() => { const x = Thunk.panels()[0]; while (!x.over) { if (x.job) x.job.dead = true; x.q = Games.GAMES[0].make(x.level); x.taps = []; x.question(); x.tap(x.q.answer[0]); } });
-      await p.waitForSelector('.count'); return sheet;
-    };
-    await turn(3500, true); const beat = await turn(1500, true); if (!/Time to beat: 0:0[3-5]/.test(beat)) bad.push('the second team should see the time to beat: ' + beat);
-    await turn(0, false); await p.waitForSelector('.board', { timeout: 15000 });
-    const end = await p.innerText('.box'); if (!end.includes('Blue wins the game')) bad.push('the fastest team should win: ' + end);
-    if (shots) await p.screenshot({ path: `${shots}/turn-final.png` });
+    const p = await open(); await p.click('text=Touch smartboard'); await p.click('.m1');
+    const goal = p.locator('text=Race to a points goal'), secs = p.locator('text=Seconds each');
+    if (!await goal.isVisible() || await secs.isVisible()) bad.push('teams together should race to a goal at first');
+    await p.click('text=Take turns');
+    if (await goal.isVisible() || await p.locator('.aim').isVisible() || !await secs.isVisible()) bad.push('taking turns should offer seconds, not a goal');
+    if (shots) { await p.evaluate(() => document.querySelector('.slide').scrollIntoView()); await p.screenshot({ path: `${shots}/turns-setup.png` }); }
+    await p.fill('.slide input', '1'); await p.click('.box > .big'); if ((await p.innerText('.bar')).includes('race to')) bad.push('no goal should show in turns');
+    await p.click('.card'); if (/points wins/.test(await p.innerText('.ready'))) bad.push('no goal should show before a turn');
+    await p.click('.ready .big'); await p.waitForFunction(() => Thunk.panels()[0].open);
+    await p.evaluate(() => { const x = Thunk.panels()[0]; x.score = 600; if (x.job) x.job.dead = true; x.q = Games.GAMES[0].make(1); x.taps = []; x.question(); x.tap(x.q.answer[0]); });
+    if (await p.evaluate(() => Thunk.panels()[0].over)) bad.push('passing 500 points should not end a turn');
+    if (await p.locator('.lanes').count()) bad.push('a turn should show the clock');
+    await p.keyboard.press('Escape'); await p.click('text=Stop this game'); await p.click('text=Back'); await p.click('text=All together');
+    if (!await goal.isVisible() || !await p.locator('.aim').isVisible()) bad.push('the goal should come back for teams together');
   };
   /* on a monitor, 3 or more teams must take turns */
   const crowd = async () => {

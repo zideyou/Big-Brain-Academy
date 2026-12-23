@@ -17,7 +17,7 @@ After a minute or two the game is at <https://zideyou.github.io/Thunk/>.
 | Mode | What happens |
 | --- | --- |
 | Team Race | 2 to 4 teams. **All together** gives each team its own side of the screen. **Take turns** suits a monitor or a casting phone. Each team can start at its own difficulty. |
-| Points goal | How a Team Race round is won, unless you choose **Most points in the time**. The first team to the goal wins the round, and the team with the most rounds wins the game. Pick 200 to 2000 points, or type any number from 50 up. In turns, each team races to the goal alone and the fastest one wins the round. |
+| Points goal | How a Team Race round is won, unless you choose **Most points in the time**. The first team to the goal wins the round, and the team with the most rounds wins the game. Pick 200 to 2000 points, or type any number from 50 up. This is for **All together**. In **Take turns** every team gets the same time, and points add up. |
 | Rounds | A slider in Team Race, from 1 to 15. |
 | Spinning wheel | In Team Race, let the wheel choose the games. It shows ten games, two from each skill. |
 | Brain Check | One surprise game from each skill, then a score for all five. |
