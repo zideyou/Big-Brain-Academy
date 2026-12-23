@@ -174,3 +174,21 @@ body.paused .fuse, body.paused .play svg * { animation-play-state: paused; } bod
   .sheet .box { gap: .35em; padding: 14px 20px; } .sheet .pic svg { height: 24vmin; }
 }
 @media (prefers-reduced-motion: reduce) { .opt, .pop, .shift, .count b { animation-duration: .01s !important; } }
+
+/* the English option */
+.english { display: flex; flex-wrap: wrap; align-items: flex-end; gap: .4em var(--gap); flex: none; } .english .note { flex-basis: 100%; } .lessons-now { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pick > .english { align-items: center; } .pick > .english .field { display: flex; align-items: center; gap: .7em; } .pick > .english .label { margin: 0; } .pick > .english .note { flex-basis: auto; color: var(--paper); }
+[hidden] { display: none !important; }
+.words .picker { --skill: #6AA8FF; } .cards.shelf { display: flex; flex-direction: column; overflow: auto; }
+.shelf-head { display: flex; flex-wrap: wrap; gap: 8px; } .shelf .note { color: var(--ink); grid-column: 1 / -1; }
+.lessons { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 13em), 1fr)); gap: 8px; align-content: start; } .lessons.numbers { grid-template-columns: repeat(auto-fill, minmax(3.4em, 1fr)); }
+.lesson { min-height: 48px; min-width: 0; padding: .4em .7em; border-radius: 12px; background: var(--paper); color: var(--ink); text-align: left; line-height: 1.15; } .numbers .lesson { text-align: center; } .lesson b, .lesson small { display: block; font-weight: 700; } .lesson small { font-weight: 500; font-size: .8em; }
+.lesson[aria-pressed=true] { background: var(--ink); color: #fff; } .own { display: flex; gap: 6px; } .own .lesson { flex: 1; }
+.shelf-foot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--gap); flex: none; } .shelf-foot p { flex: 1; font-size: 1.15em; font-weight: 700; } .big:disabled, .ghost:disabled { opacity: .45; cursor: default; }
+.wordlist { display: grid; grid-template-columns: minmax(6em, auto) 1fr; gap: .35em 1em; max-height: 60vh; overflow: auto; } .wordlist dt { font-weight: 800; } .wordlist dd { margin: 0; }
+.editor input, .editor textarea { width: 100%; border: 3px solid var(--ink); border-radius: 12px; padding: .4em .6em; background: #fff; color: var(--ink); font: inherit; user-select: text; } .editor textarea { height: 38vh; resize: vertical; line-height: 1.4; }
+@media (orientation: portrait) { .words .rail { grid-template-columns: repeat(3, 1fr); } }
+@media (orientation: landscape) and (max-height: 520px) { .pick > .english .note { display: none; } .words .skill { padding: .2em .7em; } .words .skill small { display: block; font-size: 11px; } }
+.stage .fuse:only-child { width: min(60vw, 18em); margin: 0; }
+.pick > .english .seg { background: var(--deep); color: var(--paper); } .pick > .english .seg[aria-pressed=true] { background: var(--paper); color: var(--ink); }
+@media (orientation: landscape) and (max-height: 520px) { .words .rail { gap: 4px; } .words .skill b { font-size: 1.05em; line-height: 1; } }
