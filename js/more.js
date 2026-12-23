@@ -238,15 +238,19 @@
       face: (i, st) => card(st[i] ? `<rect x="5" y="5" width="90" height="90" rx="12" fill="#F2B36B" ${S}/>${text(50, 53, 50, v[i])}` : `<path d="M20 82 34 60 48 78 62 56 80 82Z" fill="#E3D5BD" stroke="#B9A98A" stroke-width="4" stroke-linejoin="round"/>${text(50, 34, 26, v[i], '#8A7B5E')}`),
       press: (i, st) => { st[i] = st[i] ? 0 : 1; }, done: st => sum(st) === goal });
   }
-  function setTheClock(L) {
-    const step = by(L, [30, 15, 5, 5, 5, 5, 5]), show = t => `${Math.floor(t / 60) % 12 || 12}:${String(t % 60).padStart(2, '0')}`, wrap = t => (t % 720 + 720) % 720;
+  const NUM = ['twelve', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'], MINS = { 5: 'five', 10: 'ten', 15: 'quarter', 20: 'twenty', 25: 'twenty-five', 30: 'half', 35: 'thirty-five', 40: 'forty', 45: 'forty-five', 50: 'fifty', 55: 'fifty-five' };
+  /* A time in words, such as "quarter to five". Minutes go up in fives. */
+  const inWords = t => { const h = Math.floor(t / 60) % 12, m = t % 60; return m === 0 ? NUM[h || 12] + ' o’clock' : m <= 30 ? `${MINS[m]} past ${NUM[h || 12]}` : `${MINS[60 - m]} to ${NUM[(h + 1) % 12 || 12]}`; };
+  function setTheClock(L, english) {
+    const step = by(L, [30, 15, 5, 5, 5, 5, 5]), show = english ? inWords : t => `${Math.floor(t / 60) % 12 || 12}:${String(t % 60).padStart(2, '0')}`, wrap = t => (t % 720 + 720) % 720;
     const shift = L <= 3 ? 0 : by(L, [0, 0, 0, ri(1, 6) * 5, ri(5, 11) * 5, ri(13, 30) * 5, pick([-1, 1]) * ri(9, 40) * 5]);
     const from = ri(0, 720 / step - 1) * step, goal = wrap(from + shift);
     let state = { h: Math.floor(from / 60), m: from % 60 };
     if (!shift) do state = { h: ri(0, 11), m: ri(0, 60 / step - 1) * step }; while (state.h * 60 + state.m === from);
     const gh = Math.floor(goal / 60), gm = goal % 60, way = (d, size) => { d = (d % size + size) % size; return d <= size / 2 ? [d, 1] : [size - d, 0]; };
     const [dh, uh] = way(gh - state.h, 12), [dm, um] = way((gm - state.m) / step, 60 / step), answer = range(dh).map(() => uh).concat(range(dm).map(() => 2 + um));
-    const long = Math.abs(shift), span = long < 60 ? `${long} minutes` : `${Math.floor(long / 60)} hour${long >= 120 ? 's' : ''}${long % 60 ? ` ${long % 60} minutes` : ''}`;
+    const long = Math.abs(shift), hrs = Math.floor(long / 60), mins = long % 60 && (long % 60 === 15 ? 'fifteen' : long % 60 === 30 ? 'thirty' : MINS[long % 60]) + ' minutes';
+    const span = english ? [hrs && `${NUM[hrs]} hour${hrs > 1 ? 's' : ''}`, mins].filter(Boolean).join(' and ') : long < 60 ? `${long} minutes` : `${Math.floor(long / 60)} hour${long >= 120 ? 's' : ''}${long % 60 ? ` ${long % 60} minutes` : ''}`;
     const hand = (deg, len, w, c) => `<path d="M100 100V${100 - len}" stroke="${c}" stroke-width="${w}" stroke-linecap="round" transform="rotate(${deg} 100 100)"/>`;
     const press = (i, st) => { if (i < 2) st.h = (st.h + (i ? 1 : 11)) % 12; else st.m = (st.m + (i === 3 ? step : 60 - step)) % 60; }, done = st => st.h === gh && st.m === gm;
     return hands({ ask: shift ? `It is ${show(from)}. Set the clock to ${span} ${shift > 0 ? 'later' : 'earlier'}` : `Set the clock to ${show(from)}`, size: 4, share: 0.6, drag: true, answer, state, max: 99,

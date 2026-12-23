@@ -33,6 +33,25 @@ After a minute or two the game is at <https://zideyou.github.io/Thunk/>.
 | Count | Gap Math, Big Bite, Snack Stall, Slice It, Frog Hops, Number Detective, Fair Share, Perfect Pair, Chip Away, Set the Clock, Low to High, Bus Stop |
 | Picture | Same But Turned, Fold and Poke, Bird's-Eye View, Robot Route, Mirror Lake, Skyline, Quilt Turn, Piece Together, Shadow Show, Track Layer, Spin Table, Stacked Sheets |
 
+## Playing in English
+
+Switch **English** on in Team Race, Brain Check or Practice. The rules stay the same, but students read English to play. Tap **Lessons** to choose one or more lessons from GE1, GE2, Beginners, LLL1 and LLL2. Every word has a clue in simple English.
+
+| Game | In English |
+| --- | --- |
+| Burrow Pop | Read the clue and tap the motes with the right word |
+| Slow Reveal | A word appears letter by letter. Tap what it means |
+| Pair Up | Match each word with its clue |
+| Quick Glance | A word flashes up. Tap its letters in order |
+| New Arrival | Remember the words, then tap the new one |
+| Which Bin? | Is it spelled right? Does the clue fit? |
+| Clue Club | Find the word that fits every clue about its letters |
+| A to Z (Low to High) | Pop the words in ABC order |
+| Set the Clock | Read a time such as "half past three" and set it |
+| Robot Route | Read "Go left one, then up two" and find where the robot stops |
+
+The last two teach times and directions, so they do not use the lessons. Under **My lists** you can write your own list, or copy the chosen lessons and change them. These lists stay on that device.
+
 ## Difficulty
 
 | Egg | Hatchling | Fledgling | Flyer | Swift | Hawk | Phoenix |
@@ -60,8 +79,8 @@ Choose **Touch smartboard** or **Monitor** on the first screen. Monitor mode is 
 
 ## Changing it
 
-There is nothing to build or install: open `index.html`. Questions are made in `js/games.js` and `js/more.js`, pictures in `js/art.js`, and screens and scoring in `js/app.js`. Best scores and settings stay on the device that was used.
+There is nothing to build or install: open `index.html`. Questions are made in `js/games.js` and `js/more.js`, the English games in `js/english.js`, the lessons and clues in `js/words.js`, pictures in `js/art.js`, and screens and scoring in `js/app.js`. Best scores and settings stay on the device that was used.
 
-Checks: `node tests/questions.test.js`, and `inputs.test.js`, `levels.test.js` and `play.test.js` in the same folder (these need Playwright).
+Checks: `node tests/questions.test.js` and `node tests/english.test.js`, and `english-play.test.js`, `inputs.test.js`, `levels.test.js` and `play.test.js` in the same folder (these need Playwright).
 
 The Grandstander font is used under the SIL Open Font License (`assets/FONT-LICENSE.txt`).

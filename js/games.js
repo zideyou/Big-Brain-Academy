@@ -346,7 +346,8 @@
     }
     return choice({ ask: 'What does a bird see from above?', share: 0.5, stage }, flat(cs), wrong.map(flat));
   }
-  function robotRoute(L) {
+  /* The route is a row of arrows, or in the English option a sentence to read. */
+  function robotRoute(L, english) {
     const n = by(L, [3, 3, 4, 4, 4, 5, 5]), len = by(L, [2, 3, 4, 5, 4, 5, 7]), rel = L >= 5;
     const D = [[-1, 0], [0, 1], [1, 0], [0, -1]];
     for (;;) {
@@ -362,9 +363,14 @@
         const bend = (m) => `<g transform="${m ? 'translate(100 0) scale(-1 1)' : ''}" fill="none" stroke="${INK}" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"><path d="M30 82V48Q30 34 44 34H76M58 16 76 34 58 52"/></g>`;
         return `<rect x="2" y="2" width="96" height="96" rx="18" fill="#FFF4D9" stroke="${INK}" stroke-width="4"/>` + (s === 'L' ? bend(true) : s === 'R' ? bend(false) : at(14, 14, 72, A.shapeIn('arrow', '#19B394'), s === 'F' ? 0 : s * 90));
       };
+      const NUM = ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven'], runs = [];
+      steps.forEach(x => { const r = runs[runs.length - 1]; if (r && r[0] === x && x !== 'L' && x !== 'R') r[1]++; else runs.push([x, 1]); });
+      const told = rel ? runs.map(([x, k]) => x === 'F' ? `Go forward ${NUM[k]}.` : `Turn ${x === 'L' ? 'left' : 'right'}.`).join(' ')
+        : runs.map(([x, k], i) => `${i ? 'then' : 'Go'} ${['up', 'right', 'down', 'left'][x]} ${NUM[k]}`).join(', ') + '.';
+      const lines = window.English && english ? window.English.wrap(told, 15.5) : [];
       return {
-        ask: rel ? 'Bent arrows turn the robot on the spot. Where does it stop?' : 'Follow the arrows. Where does the robot stop?', share: 0.24, kind: 'pick', cols: n, skin: 'floor',
-        stage: svg(steps.length * 108, 100, steps.map((s, i) => at(i * 108 + 4, 0, 100, card(s))).join('')),
+        ask: english ? 'Read the way. Where does the robot stop?' : rel ? 'Bent arrows turn the robot on the spot. Where does it stop?' : 'Follow the arrows. Where does the robot stop?', share: 0.24, kind: 'pick', cols: n, skin: 'floor',
+        stage: english ? svg(620, lines.length * 48 + 8, lines.map((x, i) => text(310, 28 + i * 48, 38, x)).join('')) : svg(steps.length * 108, 100, steps.map((s, i) => at(i * 108 + 4, 0, 100, card(s))).join('')),
         opts: range(n * n).map(i => svg(100, 100, i === start[0] * n + start[1] ? A.robotIn(face * 90) : '')), answer: [p[0] * n + p[1]]
       };
     }
