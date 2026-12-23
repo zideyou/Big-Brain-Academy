@@ -34,14 +34,17 @@ There are seven levels: Grade 2, 3, 4, 5, 6, Junior high and Challenge. Three ri
 
 ## Controls
 
+Choose **Touch smartboard** or **Monitor** on the first screen. Monitor mode is made for casting a phone: every answer shows a letter, students call it out, and the teacher taps it on the phone. A mouse or keyboard works too.
+
 - **Touch:** tap. Several teams can tap at the same time if the board supports multi-touch.
 - **Mouse:** click.
-- **Keyboard:** team 1 moves with W A S D and answers with Space. Team 2 moves with the arrow keys and answers with Enter. Esc pauses.
+- **Keyboard, one team playing:** press the answer's letter in Monitor mode, or use the arrow keys and Enter.
+- **Keyboard, two teams together:** team 1 moves with W A S D and answers with Space. Team 2 moves with the arrow keys and answers with Enter. Esc pauses.
 
 ## Changing it
 
 There is nothing to build or install: open `index.html`. Questions are made in `js/games.js`, pictures in `js/art.js`, and screens and scoring in `js/app.js`. Best scores and settings stay on the device that was used.
 
-Checks: `node tests/questions.test.js`, and `node tests/play.test.js` (needs Playwright).
+Checks: `node tests/questions.test.js`, and `node tests/inputs.test.js` and `node tests/play.test.js` (both need Playwright).
 
 The Grandstander font is used under the SIL Open Font License (`assets/FONT-LICENSE.txt`).

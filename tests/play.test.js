@@ -6,7 +6,7 @@ const sizes = { board: [1920, 1080], laptop: [1280, 720], phone: [844, 390], tal
 (async () => {
   const b = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {});
   const bad = [];
-  for (const [name, [width, height]] of Object.entries(sizes)) {
+  const look = async ([name, [width, height]]) => {
     const p = await b.newPage({ viewport: { width, height }, hasTouch: true });
     p.on('pageerror', e => bad.push(name + ': ' + e.message));
     const shot = n => shots && p.screenshot({ path: `${shots}/${name}-${n}.png` });
@@ -18,14 +18,14 @@ const sizes = { board: [1920, 1080], laptop: [1280, 720], phone: [844, 390], tal
     /* every game and level: do all answers fit, and are they big enough to tap? */
     for (const n of [1, 2, 4]) {
       if (n === 1) { await p.keyboard.press('Escape'); await p.click('text=Stop this game'); await p.goto(url); await p.click('.m3'); await shot('practice'); await p.click('.card'); await p.click('.ready .big'); await p.waitForTimeout(2600); }
-      else { await p.goto(url); await p.click('.m1'); await p.click(`.seg:text-is("${n}")`); await p.click('.box > .big'); await p.click('.card'); await p.click('.ready .big'); await p.waitForTimeout(2600); await shot('teams' + n); }
+      else { await p.goto(url); await p.click('text=Touch smartboard'); await p.click('.m1'); await p.click(`.seg:text-is("${n}")`); await p.click('.box > .big'); await p.click('.card'); await p.click('.ready .big'); await p.waitForTimeout(2600); await shot('teams' + n); }
       const r = await p.evaluate(() => {
         const x = Thunk.panels()[0], out = [];
         for (const g of Games.GAMES) for (let L = 1; L <= 7; L++) {
           clearTimeout(0); if (x.job) x.job.dead = true; x.game = g; x.level = L; x.q = g.make(L); x.question();
           const box = x.dom.play.getBoundingClientRect(), k = [...x.dom.opts.children].map(o => o.getBoundingClientRect()), s = x.dom.stage.getBoundingClientRect();
           const w = Math.min(...k.map(r => Math.min(r.width, r.height)));
-          const spill = Math.max(...k.map(r => Math.max(r.right - box.right, r.bottom - box.bottom, box.left - r.left)), s.height ? box.top - s.top : 0);
+          const spill = Math.max(...k.map(r => Math.max(r.right - box.right, r.bottom - box.bottom, box.left - r.left)), s.height ? Math.max(box.top - s.top, box.left - s.left, s.right - box.right) : 0);
           out.push([g.id, L, Math.round(w), Math.round(spill)]);
         }
         return out;
@@ -41,35 +41,46 @@ const sizes = { board: [1920, 1080], laptop: [1280, 720], phone: [844, 390], tal
       }
     }
     await p.close();
-  }
-  /* whole race by tapping, in turns and together, then a whole Brain Check by keyboard */
-  const p = await b.newPage({ viewport: { width: 1280, height: 720 }, hasTouch: true });
-  p.on('pageerror', e => bad.push('play: ' + e.message));
-  const auto = miss => p.evaluate(miss => { clearInterval(window.bot); window.bot = setInterval(() => Thunk.panels().forEach((x, i) => { if (!x.open) return; const a = x.q.answer[x.taps.length]; const t = Math.random() < miss * (i + 1) ? 0 : a; x.dom.opts.children[t].dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true })); }), 90); }, miss);
-  await p.goto(url);
-  for (const style of ['All together', 'Take turns']) {
-    await p.evaluate(() => Thunk.home()); await p.click('.m1'); await p.click(`text=${style}`); await p.click('.seg:text-is("3") >> nth=1'); await p.click('.seg:text-is("30")'); await p.click('.box > .big'); await auto(0.1);
+  };
+  const open = async () => {
+    const p = await b.newPage({ viewport: { width: 1280, height: 720 }, hasTouch: true });
+    p.on('pageerror', e => bad.push('play: ' + e.message)); await p.goto(url); return p;
+  };
+  /* a whole race by tapping */
+  const race = async style => {
+    const p = await open();
+    await p.click('text=Touch smartboard'); await p.click('.m1'); await p.click(`text=${style}`); await p.click('.seg:text-is("3") >> nth=1'); await p.click('.seg:text-is("30")'); await p.click('.box > .big');
+    await p.evaluate(() => setInterval(() => Thunk.panels().forEach((x, i) => { if (!x.open) return; const a = x.q.answer[x.taps.length], t = Math.random() < 0.1 * (i + 1) ? 0 : a; x.dom.opts.children[t].dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true })); }), 90));
     for (let r = 0; r < 3; r++) {
       await p.click('text=Surprise us');
-      for (let t = 0; t < (style === 'Take turns' ? 2 : 1); t++) await p.click('.ready .big', { timeout: 45000 });
-      await p.waitForSelector('.board', { timeout: 45000 });
+      for (let t = 0; t < (style === 'Take turns' ? 2 : 1); t++) await p.click('.ready .big', { timeout: 60000 });
+      await p.waitForSelector('.board', { timeout: 60000 });
       if (r < 2) await p.click('text=Next round');
     }
-    console.log(style + ':', (await p.innerText('h2')));
+    console.log(style + ':', await p.innerText('h2'));
     if (shots) await p.screenshot({ path: `${shots}/final-${style.split(' ')[1]}.png` });
-  }
-  await p.evaluate(() => { clearInterval(window.bot); Thunk.home(); });
-  await p.click('.m2'); if (shots) await p.screenshot({ path: `${shots}/check.png` });
-  await p.click('.box > .big');
-  for (let i = 0; i < 5; i++) {
-    await p.click('.ready .big', { timeout: 60000 }); await p.waitForTimeout(2400);
-    if (i === 0) { /* pause must stop the clock */
-      await p.keyboard.press('Escape'); const a = await p.innerText('.clock b'); await p.waitForTimeout(1500); if (a !== await p.innerText('.clock b')) bad.push('clock runs while paused'); await p.click('text=Keep playing');
+  };
+  /* a whole Brain Check by keyboard, with a pause */
+  const check = async () => {
+    const p = await open(); await p.click('.m2'); await p.click('.box > .big');
+    for (let i = 0; i < 5; i++) {
+      await p.click('.ready .big', { timeout: 60000 }); await p.waitForTimeout(2400);
+      if (i === 0) {
+        await p.keyboard.press('Escape'); const a = await p.innerText('.clock b'); await p.waitForTimeout(1500); if (a !== await p.innerText('.clock b')) bad.push('clock runs while paused'); await p.click('text=Keep playing');
+      }
+      for (let k = 0; k < 40; k++) { await p.keyboard.press(['ArrowRight', 'ArrowDown', 'ArrowLeft'][k % 3]); await p.keyboard.press('Enter'); await p.waitForTimeout(300); }
     }
-    for (let k = 0; k < 40; k++) { await p.keyboard.press(['ArrowRight', 'ArrowDown', 'KeyA'][k % 3]); await p.keyboard.press(k % 2 ? 'Enter' : 'Space'); await p.waitForTimeout(300); }
-  }
-  await p.waitForSelector('.report', { timeout: 60000 }); if (shots) await p.screenshot({ path: `${shots}/report.png` });
-  console.log('Brain Check:', await p.innerText('.report .huge'), 'points by keyboard');
+    await p.waitForSelector('.report', { timeout: 60000 }); if (shots) await p.screenshot({ path: `${shots}/report.png` });
+    console.log('Brain Check:', await p.innerText('.report .huge'), 'points by keyboard');
+  };
+  /* on a monitor, 3 or more teams must take turns */
+  const crowd = async () => {
+    const p = await open(); await p.click('text="Monitor"'); await p.click('.m1'); await p.click('.seg:text-is("2")');
+    if (await p.locator('text=All together').count() !== 1) bad.push('two teams on a monitor should have both choices');
+    await p.click('.seg:text-is("4")');
+    if (await p.locator('text=All together').count()) bad.push('four teams on a monitor should take turns');
+  };
+  await Promise.all([...Object.entries(sizes).map(look), race('All together'), race('Take turns'), check(), crowd()]);
   await b.close();
   if (bad.length) { console.error(bad.join('\n')); process.exit(1); }
   console.log('Everything passed');
