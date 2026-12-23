@@ -2,7 +2,8 @@
    Run with: node tests/questions.test.js */
 const fs = require('fs'), path = require('path'), assert = require('assert');
 global.window = global;
-for (const f of ['art', 'games']) (0, eval)(fs.readFileSync(path.join(__dirname, '../js', f + '.js'), 'utf8'));
+for (const f of ['art', 'games', 'more']) (0, eval)(fs.readFileSync(path.join(__dirname, '../js', f + '.js'), 'utf8'));
+assert.strictEqual(new Set(Games.GAMES.map(g => g.id)).size, Games.GAMES.length, 'two games share an id');
 let made = 0;
 for (const g of Games.GAMES) for (let L = 1; L <= 7; L++) for (let i = 0; i < 400; i++) {
   const q = g.make(L), at = `${g.id} level ${L}`;

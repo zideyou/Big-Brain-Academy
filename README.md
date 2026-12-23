@@ -25,11 +25,11 @@ After a minute or two the game is at <https://zideyou.github.io/Thunk/>.
 
 | Skill | Games |
 | --- | --- |
-| Spot | Stray Mote, Twin Hunt, Biggest Crowd, Fish Lane, Through the Fence, Lost and Found, Tidy Up |
-| Remember | Echo Pads, New Arrival, Night Lights, Snack Orders, Secret Path, Seat Swap, Pair Up |
-| Reason | What's Next?, Clue Club, Magic Machine, Finish Line, Square Garden, Treasure Tags, Lamp Lighter |
-| Count | Gap Math, Big Bite, Snack Stall, Slice It, Frog Hops, Number Detective, Fair Share |
-| Picture | Same But Turned, Fold and Poke, Bird's-Eye View, Robot Route, Mirror Lake, Skyline, Quilt Turn |
+| Spot | Stray Mote, Twin Hunt, Biggest Crowd, Fish Lane, Through the Fence, Lost and Found, Tidy Up, Burrow Pop, Torch Patrol, Missing Piece, Slow Reveal |
+| Remember | Echo Pads, New Arrival, Night Lights, Snack Orders, Secret Path, Seat Swap, Pair Up, Quick Glance, Face Down, Backwards Parade, Mote Shuffle |
+| Reason | What's Next?, Clue Club, Magic Machine, Finish Line, Square Garden, Treasure Tags, Lamp Lighter, Block Count, Tip the Scales, Carve It, Which Bin? |
+| Count | Gap Math, Big Bite, Snack Stall, Slice It, Frog Hops, Number Detective, Fair Share, Perfect Pair, Chip Away, Set the Clock, Low to High |
+| Picture | Same But Turned, Fold and Poke, Bird's-Eye View, Robot Route, Mirror Lake, Skyline, Quilt Turn, Piece Together, Shadow Show, Track Layer, Spin Table |
 
 ## Difficulty
 
@@ -50,7 +50,7 @@ Choose **Touch smartboard** or **Monitor** on the first screen. Monitor mode is 
 
 ## Changing it
 
-There is nothing to build or install: open `index.html`. Questions are made in `js/games.js`, pictures in `js/art.js`, and screens and scoring in `js/app.js`. Best scores and settings stay on the device that was used.
+There is nothing to build or install: open `index.html`. Questions are made in `js/games.js` and `js/more.js`, pictures in `js/art.js`, and screens and scoring in `js/app.js`. Best scores and settings stay on the device that was used.
 
 Checks: `node tests/questions.test.js`, and `inputs.test.js`, `levels.test.js` and `play.test.js` in the same folder (these need Playwright).
 
