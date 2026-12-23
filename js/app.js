@@ -154,7 +154,7 @@
       if (this.over) return;
       let q, tries = 0;
       do q = this.game.make(this.level); while (this.lastKey === q.opts.join() + q.stage && ++tries < 5);
-      this.lastKey = q.opts.join() + q.stage; this.q = q; this.taps = []; this.cur = -1; this.open = false;
+      this.lastKey = q.opts.join() + q.stage; this.q = q; this.taps = []; this.missed = 0; this.cur = -1; this.open = false;
       if (q.intro) {
         this.show(q.intro.ask, q.intro.art, []);
         this.dom.stage.append(el('div', 'fuse')); this.dom.stage.lastChild.style.animationDuration = q.intro.ms + 'ms';
@@ -221,6 +221,7 @@
     tap(i) {
       if (!this.open || paused || this.over) return;
       const q = this.q, b = this.dom.opts.children[i];
+      if (q.kind === 'do') return this.act(i, b);
       if (q.kind === 'pick') return this.finish(i === q.answer[0], b);
       if (q.kind === 'set') {
         if (this.taps.includes(i)) return;
@@ -231,6 +232,20 @@
       }
       this.taps.push(i); if (q.kind === 'set') { b.classList.add('held'); sound('tap'); }
       if (this.taps.length === q.answer.length) this.finish(true, b);
+    }
+    /* Hands-on games: change the board, redraw what moved, and see if it is solved. */
+    act(i, b) {
+      const q = this.q, r = q.press(i, q.state); if (r === false) return;
+      this.taps.push(i);
+      [...this.dom.opts.children].forEach((k, j) => {
+        const art = q.face(j, q.state); if (art === q.opts[j]) return;
+        q.opts[j] = art; k.firstElementChild.outerHTML = art;
+      });
+      if (q.scene) { this.dom.stage.innerHTML = q.scene(q.state); this.layout(); }
+      if (q.done(q.state)) return this.finish(true, b);
+      if (r === 'miss') { this.missed = (this.missed || 0) + 1; if (this.missed > q.misses) return this.finish(false, b); }
+      if (this.taps.length >= q.max) return this.finish(false, b);
+      sound('tap');
     }
     finish(ok, b) {
       this.open = false; this.asked++;
@@ -245,7 +260,7 @@
         this.job = wait(480, () => this.next());
       } else {
         this.streak = 0; b.classList.add('bad'); sound('wrong');
-        this.q.answer.forEach((i, k) => { kids[i].classList.add('show'); if (this.q.kind === 'order') kids[i].dataset.n = (kids[i].dataset.n ? kids[i].dataset.n + ' ' : '') + (k + 1); });
+        if (this.q.kind !== 'do' || this.q.misses === 0) this.q.answer.forEach((i, k) => { kids[i].classList.add('show'); if (this.q.kind === 'order') kids[i].dataset.n = (kids[i].dataset.n ? kids[i].dataset.n + ' ' : '') + (k + 1); });
         if (++this.slips >= 2 && this.level > this.floor) { this.shift(-1); this.slips = 0; }
         this.job = wait(1400, () => this.next());
       }
@@ -310,6 +325,8 @@
         : g.id === 'twins' ? A.svg(210, 100, [0, 1].map(i => A.at(i * 108, 0, 100, A.moteIn({ body: 'tall', color: 'purple', top: 'horns', mark: 'spots', eyes: 1 }))).join(''))
         : g.id === 'arrival' ? A.svg(210, 100, A.at(0, 0, 100, A.moteIn({ body: 'block', color: 'red', top: 'cap', mark: 'plain', eyes: 2 })) + A.text(158, 52, 90, '?'))
         : g.id === 'clues' ? A.svg(210, 100, A.at(0, 0, 100, A.moteIn({ body: 'cone', color: 'blue', top: 'leaf', mark: 'stripes', eyes: 3 })) + A.text(158, 52, 90, '✓', '#12866F'))
+        : g.id === 'tidy' ? A.svg(320, 100, A.at(0, 0, 100, A.shapeIn('star', 'yellow')) + A.at(110, 0, 100, A.shapeIn('drop', 'blue')) + `<rect x="226" y="8" width="84" height="84" rx="14" fill="none" stroke="${A.INK}" stroke-width="5" stroke-dasharray="11 9"/>`)
+        : ['pairs', 'lamps'].includes(g.id) ? (() => { const f = q.opts.map(o => o.replace(/^<svg[^>]*>|<\/svg>$/g, '')).slice(0, 3); if (g.id === 'pairs') { f[0] = f[2] = A.shapeIn('star', 'yellow'); } return A.svg(330, 100, f.map((x, i) => A.at(i * 112, 0, 100, x)).join('')); })()
         : g.id === 'path' ? A.svg(130, 100, [[20, 75], [50, 75], [50, 45], [80, 45], [80, 18], [110, 18]].map(([x, y], i) => `<circle cx="${x}" cy="${y}" r="12" fill="${i % 2 ? '#FFC21A' : '#FFE08A'}" stroke="${A.INK}" stroke-width="4"/>`).join(''))
         : g.id === 'swap' ? A.svg(300, 100, A.at(0, 0, 100, A.moteIn({ body: 'round', color: 'red', top: 'horns', mark: 'plain', eyes: 1 })) + A.at(200, 0, 100, A.moteIn({ body: 'tall', color: 'green', top: 'cap', mark: 'plain', eyes: 2 })) + `<path d="M112 42H188m-14-13 14 13-14 13M188 68H112m14-13-14 13 14 13" fill="none" stroke="${A.INK}" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>`)
         : g.id === 'slice' ? A.svg(100, 100, A.pieIn(3, 4, '#FFC21A'))
@@ -420,6 +437,8 @@
   }
 
   /* ---------- team race ---------- */
+  const GOAL = 1000;
+  const raceOver = m => m.cfg.rounds === 'goal' ? m.stop || Math.max(...m.totals) >= GOAL : m.round >= m.cfg.rounds;
   function raceSetup() {
     const c = store.race = Object.assign({ teams: 2, style: 'together', rounds: 5, seconds: 45, names: TEAM.map(t => t.name), levels: [1, 1, 1, 1], even: true }, store.race);
     const s = screen('setup', home); s.append(topbar('Team Race', home));
@@ -446,18 +465,18 @@
         : onMonitor() ? 'This one needs a keyboard, not a phone. Team 1 uses W A S D and Space, team 2 uses the arrow keys and Enter.' : 'Every team has its own side of the board and taps its own answers.';
     };
     box.append(chooser('Teams', [[2, '2'], [3, '3'], [4, '4']], c.teams, set('teams')), teams, styles, note);
-    const two = el('div', 'pair'); two.append(chooser('Rounds', [[3, '3'], [5, '5'], [7, '7']], c.rounds, set('rounds')), chooser('Seconds each', [[30, '30'], [45, '45'], [60, '60'], [90, '90']], c.seconds, set('seconds')),
+    const two = el('div', 'pair'); two.append(chooser('Rounds', [[3, '3'], [5, '5'], [7, '7'], ['goal', 'First to ' + GOAL]], c.rounds, set('rounds')), chooser('Seconds each', [[30, '30'], [45, '45'], [60, '60'], [90, '90']], c.seconds, set('seconds')),
       chooser('Runaway winner moves up a difficulty', [[true, 'Yes'], [false, 'No']], c.even, set('even')));
     draw(); how();
     box.append(two, button('big', 'Choose the first game', () => racePick({ cfg: JSON.parse(JSON.stringify(c)), round: 1, totals: range(c.teams).map(() => 0) })));
     s.append(box);
   }
   function board(m, gained) {
-    const max = Math.max(1, ...m.totals);
+    const max = Math.max(m.cfg.rounds === 'goal' ? GOAL : 1, ...m.totals);
     return `<div class="board">${m.totals.map((t, i) => `<div style="--team:${TEAM[i].color}"><b>${A.esc(m.cfg.names[i])}</b><span><i style="width:${Math.max(2, t / max * 100)}%"></i></span><em>${t}${gained ? `<small> +${gained[i]}</small>` : ''}</em></div>`).join('')}</div>`;
   }
   function racePick(m) {
-    const s = screen('pick', raceSetup); s.append(topbar(`Round ${m.round} of ${m.cfg.rounds}`, raceSetup));
+    const s = screen('pick', raceSetup); s.append(topbar(m.cfg.rounds === 'goal' ? `Round ${m.round}, first to ${GOAL}` : `Round ${m.round} of ${m.cfg.rounds}`, raceSetup));
     const line = el('div', 'surprise');
     let who = 'Pick a skill, then a game.';
     if (m.round > 1) { const low = Math.min(...m.totals); who = m.cfg.names[m.totals.indexOf(low)] + ' picks the next game.'; }
@@ -483,11 +502,11 @@
   function even(m, got) {
     m.moved = null;
     const order = range(got.length).sort((a, b) => got[b] - got[a]), a = order[0];
-    if (!m.cfg.even || m.round >= m.cfg.rounds || m.cfg.levels[a] >= 7 || got[a] <= got[order[1]] * 1.5) return;
+    if (!m.cfg.even || raceOver(m) || m.cfg.levels[a] >= 7 || got[a] <= got[order[1]] * 1.5) return;
     m.cfg.levels[a]++; m.moved = `${m.cfg.names[a]} won by a lot, so they start the next game at ${RANKS[m.cfg.levels[a] - 1]}.`;
   }
   function raceScore(m, got) {
-    const end = m.round >= m.cfg.rounds, s = screen('result' + (end ? ' final' : ''), home);
+    const end = raceOver(m), s = screen('result' + (end ? ' final' : ''), home);
     const best = Math.max(...m.totals), won = m.totals.map((t, i) => t === best ? m.cfg.names[i] : null).filter(Boolean);
     const box = el('div', 'box wide');
     box.innerHTML = `<p class="tag">${end ? 'Final score' : m.game.name}</p><h2></h2>${board(m, got)}`;
@@ -495,7 +514,7 @@
     if (m.moved && !end) { const p = el('p'); p.textContent = m.moved; box.append(p); }
     const r = el('div', 'row');
     if (end) { box.prepend(el('div', 'tok', A.mascot)); r.append(button('big', 'Race again', raceSetup), button('ghost dark', 'Home', home)); sound('end'); }
-    else r.append(button('big', 'Next round', () => { m.round++; racePick(m); }), button('ghost dark', 'End the race here', () => { m.round = m.cfg.rounds; raceScore(m, got); }));
+    else r.append(button('big', 'Next round', () => { m.round++; racePick(m); }), button('ghost dark', 'End the race here', () => { m.stop = true; if (m.cfg.rounds !== 'goal') m.round = m.cfg.rounds; raceScore(m, got); }));
     box.append(r); s.append(box); r.firstChild.focus();
   }
 

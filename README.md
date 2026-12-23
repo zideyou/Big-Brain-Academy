@@ -17,6 +17,7 @@ After a minute or two the game is at <https://zideyou.github.io/Thunk/>.
 | Mode | What happens |
 | --- | --- |
 | Team Race | 2 to 4 teams. **All together** gives each team its own side of the screen. **Take turns** suits a monitor or a casting phone. Each team can start at its own difficulty. |
+| Race to a goal | In Team Race, choose **First to 1000** instead of a number of rounds. |
 | Brain Check | One surprise game from each skill, then a score for all five. |
 | Practice | Pick any game, play for 60 seconds and beat your best. |
 
@@ -24,11 +25,11 @@ After a minute or two the game is at <https://zideyou.github.io/Thunk/>.
 
 | Skill | Games |
 | --- | --- |
-| Spot | Stray Mote, Twin Hunt, Biggest Crowd, Fish Lane, Through the Fence, Lost and Found |
-| Remember | Echo Pads, New Arrival, Night Lights, Snack Orders, Secret Path, Seat Swap |
-| Reason | What's Next?, Clue Club, Magic Machine, Finish Line, Square Garden, Treasure Tags |
-| Count | Gap Math, Big Bite, Snack Stall, Slice It, Frog Hops, Number Detective |
-| Picture | Same But Turned, Fold and Poke, Bird's-Eye View, Robot Route, Mirror Lake, Skyline |
+| Spot | Stray Mote, Twin Hunt, Biggest Crowd, Fish Lane, Through the Fence, Lost and Found, Tidy Up |
+| Remember | Echo Pads, New Arrival, Night Lights, Snack Orders, Secret Path, Seat Swap, Pair Up |
+| Reason | What's Next?, Clue Club, Magic Machine, Finish Line, Square Garden, Treasure Tags, Lamp Lighter |
+| Count | Gap Math, Big Bite, Snack Stall, Slice It, Frog Hops, Number Detective, Fair Share |
+| Picture | Same But Turned, Fold and Poke, Bird's-Eye View, Robot Route, Mirror Lake, Skyline, Quilt Turn |
 
 ## Difficulty
 
