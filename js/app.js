@@ -475,10 +475,10 @@
   }
 
   /* ---------- team race ---------- */
-  const GOAL = 1000;
-  const raceOver = m => m.cfg.rounds === 'goal' ? m.stop || Math.max(...m.totals) >= GOAL : m.round >= m.cfg.rounds;
+  const GOALS = [500, 1000, 2000, 3000, 5000];
+  const raceOver = m => m.cfg.rounds === 'goal' ? m.stop || Math.max(...m.totals) >= m.cfg.goal : m.round >= m.cfg.rounds;
   function raceSetup() {
-    const c = store.race = Object.assign({ teams: 2, style: 'together', rounds: 5, seconds: 45, names: TEAM.map(t => t.name), levels: [1, 1, 1, 1], even: true }, store.race);
+    const c = store.race = Object.assign({ teams: 2, style: 'together', rounds: 5, goal: 1000, choose: 'teams', seconds: 45, names: TEAM.map(t => t.name), levels: [1, 1, 1, 1], even: true }, store.race);
     const s = screen('setup', home); s.append(topbar('Team Race', home));
     if (c.screen !== store.screen) { c.screen = store.screen; c.style = onMonitor() ? 'turns' : 'together'; save(); }
     const box = el('div', 'box wide'), teams = el('div', 'teams');
@@ -495,6 +495,7 @@
     const set = k => v => { c[k] = v; save(); if (k === 'teams') draw(); how(); };
     const note = el('p', 'note'), styles = el('div');
     const how = () => {
+      aim.hidden = c.rounds !== 'goal'; next.textContent = c.choose === 'wheel' ? 'Go to the wheel' : 'Choose the first game';
       const crowd = onMonitor() && c.teams > 2; // one keyboard only has room for two teams
       if (crowd) c.style = 'turns';
       styles.innerHTML = '';
@@ -503,29 +504,58 @@
         : onMonitor() ? 'This one needs a keyboard, not a phone. Team 1 uses W A S D and Space, team 2 uses the arrow keys and Enter.' : 'Every team has its own side of the board and taps its own answers.';
     };
     box.append(chooser('Teams', [[2, '2'], [3, '3'], [4, '4']], c.teams, set('teams')), teams, styles, note);
-    const two = el('div', 'pair'); two.append(chooser('Rounds', [[3, '3'], [5, '5'], [7, '7'], ['goal', 'First to ' + GOAL]], c.rounds, set('rounds')), chooser('Seconds each', [[30, '30'], [45, '45'], [60, '60'], [90, '90']], c.seconds, set('seconds')),
+    /* the points goal: a ready-made number, or any other */
+    const aim = el('div', 'aim'), own = el('input'); own.type = 'number'; own.min = 50; own.max = 99999; own.step = 50; own.inputMode = 'numeric'; own.value = c.goal; own.setAttribute('aria-label', 'Points needed to win');
+    const picks = chooser('First team to reach', GOALS.map(v => [v, String(v)]), c.goal, v => { c.goal = v; own.value = v; save(); });
+    own.addEventListener('input', () => { const v = Math.round(+own.value); if (v >= 50 && v <= 99999) { c.goal = v; save(); picks.querySelectorAll('.seg').forEach((b, i) => b.setAttribute('aria-pressed', GOALS[i] === v)); } });
+    own.addEventListener('change', () => { own.value = c.goal; });
+    picks.querySelector('.segs').append(own); aim.append(picks);
+    const two = el('div', 'pair'); two.append(chooser('Rounds', [[3, '3'], [5, '5'], [7, '7'], ['goal', 'Points goal']], c.rounds, set('rounds')), aim, chooser('Seconds each', [[30, '30'], [45, '45'], [60, '60'], [90, '90']], c.seconds, set('seconds')),
+      chooser('Who chooses the games', [['teams', 'The teams'], ['wheel', 'Spinning wheel']], c.choose, set('choose')),
       chooser('Runaway winner moves up a difficulty', [[true, 'Yes'], [false, 'No']], c.even, set('even')));
-    draw(); how();
-    box.append(two, button('big', 'Choose the first game', () => racePick({ cfg: JSON.parse(JSON.stringify(c)), round: 1, totals: range(c.teams).map(() => 0) })));
-    s.append(box);
+    const next = button('big', '', () => racePick({ cfg: JSON.parse(JSON.stringify(c)), round: 1, totals: range(c.teams).map(() => 0) }));
+    draw(); how(); box.append(two, next); s.append(box);
   }
   function board(m, gained) {
-    const max = Math.max(m.cfg.rounds === 'goal' ? GOAL : 1, ...m.totals);
+    const max = Math.max(m.cfg.rounds === 'goal' ? m.cfg.goal : 1, ...m.totals);
     return `<div class="board">${m.totals.map((t, i) => `<div style="--team:${TEAM[i].color}"><b>${A.esc(m.cfg.names[i])}</b><span><i style="width:${Math.max(2, t / max * 100)}%"></i></span><em>${t}${gained ? `<small> +${gained[i]}</small>` : ''}</em></div>`).join('')}</div>`;
   }
-  function racePick(m) {
-    const s = screen('pick', raceSetup); s.append(topbar(m.cfg.rounds === 'goal' ? `Round ${m.round}, first to ${GOAL}` : `Round ${m.round} of ${m.cfg.rounds}`, raceSetup));
+  /* A wheel of ten games, two from each skill. It picks one, and nobody can steer it. */
+  function wheel(m) {
+    const slots = [0, 1].flatMap(() => SKILLS).map((k, i) => ({ k, i })), used = [m.game];
+    slots.forEach(x => { x.g = pick(gamesOf(x.k).filter(g => !used.includes(g))); used.push(x.g); });
+    const n = slots.length, a = 360 / n, at = (deg, r) => [200 + r * Math.sin(deg * Math.PI / 180), 200 - r * Math.cos(deg * Math.PI / 180)].map(v => v.toFixed(1)).join(' ');
+    const box = el('div', 'spinner'), disc = el('div', 'disc'), side = el('div', 'verdict'), title = el('h2', '', 'Spin the wheel'), line = el('p', '', 'It picks the next game.');
+    disc.innerHTML = `<svg viewBox="0 0 400 420" role="img" aria-label="Spinning wheel"><g class="turning">${slots.map(({ k, g, i }) => `<path d="M200 200L${at((i - 0.5) * a, 190)}A190 190 0 0 1 ${at((i + 0.5) * a, 190)}Z" fill="${k.color}" stroke="${A.INK}" stroke-width="4"/><g transform="rotate(${i * a - 90} 200 200)">${A.text(362, 201, g.name.length > 14 ? 13 : 16, g.name, A.INK, 'end')}</g>`).join('')}</g><circle cx="200" cy="200" r="30" fill="#FFFDF5" stroke="${A.INK}" stroke-width="5"/><path d="M200 34 182 0H218Z" fill="#fff" stroke="${A.INK}" stroke-width="5" stroke-linejoin="round"/></svg>`;
+    let angle = 0;
+    const row = el('div', 'row'), go = button('big', 'Spin', () => {
+      const win = Math.floor(Math.random() * n), secs = 4; go.disabled = true; row.replaceChildren(go); title.textContent = 'Round and round…'; line.textContent = '';
+      const stopAt = -win * a + (Math.random() - 0.5) * a * 0.7; // somewhere inside the slice, never on a line
+      angle = stopAt + 360 * (Math.ceil((angle - stopAt) / 360) + 5);
+      const w = disc.querySelector('.turning'); w.style.transitionDuration = secs + 's'; w.style.transform = `rotate(${angle}deg)`;
+      for (let t = 0, gap = 70; t < secs * 1000 - 500; t += gap, gap *= 1.12) wait(t, () => sound('tick'));
+      wait(secs * 1000 + 150, () => {
+        const g = slots[win].g; sound('up'); title.textContent = g.name; line.textContent = g.how; go.disabled = false; go.textContent = 'Spin again'; go.className = 'ghost dark';
+        const play = button('big', 'Play it', () => { m.skill = slots[win].k; race(m, g); }); row.replaceChildren(play, go); play.focus();
+      });
+    });
+    row.append(go); side.append(title, line, row); box.append(disc, side); return box;
+  }
+  function racePick(m, spin) {
+    spin = spin === undefined ? m.cfg.choose === 'wheel' : spin;
+    const s = screen('pick', raceSetup); s.append(topbar(m.cfg.rounds === 'goal' ? `Round ${m.round}, first to ${m.cfg.goal} points` : `Round ${m.round} of ${m.cfg.rounds}`, raceSetup));
     const line = el('div', 'surprise');
     let who = 'Pick a skill, then a game.';
     if (m.round > 1) { const low = Math.min(...m.totals); who = m.cfg.names[m.totals.indexOf(low)] + ' picks the next game.'; }
     const p = el('p'); p.textContent = who;
-    line.append(p, button('big small', 'Surprise us', () => race(m, pick(GAMES.filter(g => g !== m.game)))));
+    line.append(p, button('big small', spin ? 'Choose a game instead' : 'Spin the wheel', () => racePick(m, !spin)));
+    if (spin) p.textContent = 'The wheel decides what everyone plays next.';
     const now = el('div', 'lineup');
     range(m.cfg.teams).forEach(i => {
       const t = el('div', 'team'), n = el('b', 'who'); t.style.setProperty('--team', TEAM[i].color); n.textContent = m.cfg.names[i];
       t.append(n, levelButton(() => m.cfg.names[i], () => m.cfg.levels[i], v => { m.cfg.levels[i] = v; })); now.append(t);
     });
-    s.append(line, now); picker(s, { skill: m.skill, choose: (g, k) => { m.skill = k; race(m, g); } });
+    s.append(line, now); if (spin) { const w = wheel(m); s.append(w); w.querySelector('button').focus(); } else picker(s, { skill: m.skill, choose: (g, k) => { m.skill = k; race(m, g); } });
   }
   function race(m, g) {
     m.game = g; const c = m.cfg;
