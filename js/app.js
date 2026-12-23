@@ -156,7 +156,7 @@
       if (text === this.held) return;
       this.held = text; this.el.classList.toggle('waiting', !!text); this.dom.hold.textContent = text;
     }
-    /* The others are waiting: the last seconds take over the bonus bar, which is empty by then. */
+    /* Time is nearly up: the last seconds take over the bonus bar, which is empty by then. */
     hurry(left) {
       const n = Math.ceil(left / 1000), near = n <= 5; this.dom.worth.classList.toggle('hurry', near); if (!near) return;
       this.dom.worth.querySelector('i').style.transform = `scaleX(${Math.max(0, left / 5000)})`; this.dom.worth.lastChild.textContent = n + 's';
@@ -182,7 +182,7 @@
       if (this.over) return;
       let q, tries = 0;
       do q = this.game.make(this.level); while (this.lastKey === q.opts.join() + q.stage && ++tries < 5);
-      this.lastKey = q.opts.join() + q.stage; this.q = q; this.taps = []; this.missed = 0; this.age = 0; this.late = 0; this.answered = this.resting = false; this.hold(''); this.dom.worth.classList.remove('hurry'); this.cur = -1; this.open = false; if (this.scale === 'team') this.price();
+      this.lastKey = q.opts.join() + q.stage; this.q = q; this.taps = []; this.missed = 0; this.age = 0; this.answered = this.resting = false; this.hold(''); this.dom.worth.classList.remove('hurry'); this.cur = -1; this.open = false; if (this.scale === 'team') this.price();
       if (q.intro) {
         this.show(q.intro.ask, q.intro.art, []);
         this.dom.stage.append(el('div', 'fuse')); this.dom.stage.lastChild.style.animationDuration = q.intro.ms + 'ms';
@@ -446,14 +446,15 @@
       else say.textContent = 'Time!';
       over.append(done); wait(first ? 2200 : 1300, () => o.done(panels, first));
     }
-    /* Once one team has answered, the others get this long to finish. Then it counts as a miss, so nobody waits for ever. */
-    const grace = Math.max(10000, o.game.pace * 3000);
+    /* Teams together all get the same time for a question, whoever answers first. Then it counts as a miss.
+       Games where things pop up or fly past end each question by themselves. */
+    const limit = Math.max(15000, o.game.pace * 4000);
     const rest = () => { if (panels.every(p => p.resting)) panels.forEach(p => p.next()); };
-    function keepTogether(dt) {
-      const slow = panels.filter(p => !p.answered); if (slow.length === panels.length) return;
+    function keepTogether() {
+      const slow = panels.filter(p => !p.answered);
       const text = slow.length ? 'Waiting for ' + (slow.length > 2 ? 'the others' : slow.map(p => p.name).join(' and ')) : '';
       panels.forEach(p => { if (p.resting) p.hold(text); });
-      slow.forEach(p => { if (!p.open || !playing) return; p.late += dt; p.hurry(grace - p.late); if (p.late >= grace) p.finish(false); });
+      slow.forEach(p => { if (!p.open || !playing || ['pop', 'time'].includes(p.q.kind)) return; p.hurry(limit - p.age); if (p.age >= limit) p.finish(false); });
     }
     function begin() {
       stayAwake(); playing = true;
@@ -461,7 +462,7 @@
       if (panels.length > 1) panels.forEach(p => { p.rest = rest; });
       panels.forEach(p => p.next());
       t = every(dt => {
-        left = Math.max(0, left - dt); panels.forEach(p => p.think(dt)); if (panels.length > 1) keepTogether(dt); draw();
+        left = Math.max(0, left - dt); panels.forEach(p => p.think(dt)); if (panels.length > 1) keepTogether(); draw();
         if (!left) finish();
       });
     }

@@ -132,10 +132,16 @@ const sizes = { board: [1920, 1080], laptop: [1280, 720], phone: [844, 390], tal
     await tap(2, true); await p.waitForFunction(() => Thunk.panels().every((x, i) => x.q !== was[i] && x.open), null, { timeout: 3000 });
     if (await p.locator('.waiting').count()) bad.push('waiting should end with the next question');
     /* two teams answer, the third does nothing */
-    await tap(0, true); await tap(1, true); await p.waitForSelector('.hurry', { timeout: 9000 }); if (shots) await p.screenshot({ path: `${shots}/hurry.png` });
-    await p.keyboard.press('Escape'); const late = await all(() => Thunk.panels()[2].late); await p.waitForTimeout(600); if (late !== await all(() => Thunk.panels()[2].late)) bad.push('the time left should stop while paused'); await p.click('text=Keep playing');
+    const began = await all(() => Thunk.panels()[2].age); await p.waitForTimeout(3000); await tap(0, true); await tap(1, true);
+    await p.waitForSelector('.hurry', { timeout: 12000 }); const age = await all(() => Thunk.panels()[2].age); if (began > 1500 || age < 9900 || age > 11000) bad.push('the time should run from the start of the question, not from the first answer: ' + age); if (shots) await p.screenshot({ path: `${shots}/hurry.png` });
+    await p.keyboard.press('Escape'); const late = await all(() => Thunk.panels()[2].age); await p.waitForTimeout(600); if (late !== await all(() => Thunk.panels()[2].age)) bad.push('the time left should stop while paused'); await p.click('text=Keep playing');
     await p.waitForFunction(() => Thunk.panels()[2].asked === 2, null, { timeout: 9000 }); await allOpen();
     if (!await all(() => Thunk.panels().every(x => x.asked === 2) && Thunk.panels()[2].right === 1)) bad.push('a team out of time should miss, and all should move on');
+    /* Comet Catch: a tap just after the comet leaves still counts while another team waits */
+    await all(() => Thunk.panels().forEach(x => { if (x.job) x.job.dead = true; x.game = Games.GAMES.find(g => g.id === 'comet'); x.next(); }));
+    await allOpen(); await all(() => { Thunk.panels()[0].finish(false); window.score = Thunk.panels()[1].right; });
+    await p.evaluate(() => new Promise(done => { const x = Thunk.panels()[1], a = x.q.answer[0]; let on = false; (function look() { if (x.lit === a) on = true; else if (on) return requestAnimationFrame(() => requestAnimationFrame(() => { x.tap(a); done(); })); requestAnimationFrame(look); })(); }));
+    if (!await all(() => Thunk.panels()[1].right === score + 1)) bad.push('a slightly late tap in Comet Catch should count');
   };
   /* on a monitor, 3 or more teams must take turns */
   const crowd = async () => {

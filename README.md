@@ -43,7 +43,7 @@ You choose a difficulty before every Practice game and Brain Check. In a Team Ra
 
 ## Playing all together
 
-Every team gets its next question at the same moment. A team that answers early waits until the others have answered too. Once one team has answered, the rest have at least 10 seconds to finish (longer in slower games), and then it counts as a miss.
+Every team gets its next question at the same moment. A team that answers early waits until the others have answered too. All teams have the same time for a question, 15 to 40 seconds depending on the game, and then it counts as a miss. Nobody gets extra time when another team answers.
 
 ## Points in a Team Race
 
