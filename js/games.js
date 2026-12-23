@@ -1,9 +1,9 @@
 /* Thunk! question makers.
    make(level) takes a level from 1 to 7 and returns one question:
-   { ask, stage?, opts:[svg], answer:[indexes], kind:'pick'|'set'|'order', cols?,
+   { ask, stage?, corner? (true if the top left of an answer matters, so its letter sits beside it), opts:[svg], answer:[indexes], kind:'pick'|'set'|'order'|'do', cols?,
      intro?:{ask, art, ms}, flash?:{ms, order} }
    'pick'  tap the one answer       'set'  tap every answer, any order
-   'order' tap the answers in order */
+   'order' tap the answers in order  'do' see the hands-on games below */
 (function () {
   'use strict';
   const A = window.Art;
@@ -316,7 +316,7 @@
     const arrow = `<path d="M130 50h44m-14-12 14 12-14 12" fill="none" stroke="${INK}" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>`;
     const stage = svg(312, 108, `<g transform="translate(6 4)">${paper([])}${line}${arrow}<g transform="translate(200 0)">${paper(spots, { w, h })}</g></g>`);
     const o = x => svg(100, 100, paper(x));
-    return choice({ ask: 'Fold it, poke it, open it. How does it look?', stage }, o(right), wrong.map(o));
+    return choice({ ask: 'Fold it, poke it, open it. How does it look?', corner: true, stage }, o(right), wrong.map(o));
   }
   const PALE = ['#E5483D', '#FFC21A', '#2FA866', '#3B86F0', '#9259DB'];
   function birdsEye(L) {
@@ -370,6 +370,236 @@
     }
   }
 
+  /* ---------- SECOND SET: two more games for each skill ---------- */
+  function throughTheFence(L) {
+    const n = by(L, [3, 4, 4, 5, 6, 6, 8]), t = newMote(), look = m => [m.color, m.body, m.top].join();
+    // Everyone differs in color, body or top, because those always show between the boards.
+    const seen = new Set([look(t)]), others = [];
+    while (others.length < n - 1) {
+      const m = newMote({ eyes: t.eyes, mark: t.mark });
+      if (L >= 4) m.color = t.color;
+      if (L <= 2 && (m.color === t.color || m.body === t.body)) continue;
+      if (!seen.has(look(m))) { seen.add(look(m)); others.push(m); }
+    }
+    const step = 21, gap = by(L, [13, 12, 11, 10, 9.5, 9, 8]), off = ri(0, 8);
+    const boards = range(7).map(i => `<path d="M${off + i * step - 14} 104V8l${(step - gap) / 2}-7 ${(step - gap) / 2} 7V104Z" fill="#D9A566" stroke="${INK}" stroke-width="1.5"/>`).join('');
+    const stage = svg(110, 106, `<clipPath id="f"><rect width="110" height="106" rx="8"/></clipPath><rect width="110" height="106" rx="8" fill="#DDF1FF"/>${at(5, 4, 100, A.moteIn(t))}<g clip-path="url(#f)">${boards}</g>`.replace(/url\(#f\)|id="f"/g, s => s.replace('f', 'f' + off)));
+    return choice({ ask: 'Who is behind the fence?', stage }, A.mote(t), others.map(A.mote));
+  }
+  function lostAndFound(L) {
+    const n = by(L, [4, 5, 6, 7, 8, 9, 10]), cols = sample(COLOR_NAMES, L >= 5 ? 2 : L >= 3 ? 3 : 5), seen = new Set(), all = [];
+    while (all.length < n) { const s = pick(SHAPE_NAMES), c = pick(cols), k = s + c; if (!seen.has(k)) { seen.add(k); all.push([s, c]); } }
+    const draw = x => A.shapeIn(x[0], x[1]), low = shuffle(all.slice(1)), top = shuffle(all), W = n * 64 + 12;
+    const shelf = y => `<rect x="0" y="${y}" width="${W}" height="8" rx="4" fill="#A9713B"/>`;
+    const art = top.map((x, i) => at(i * 64 + 10, 4, 56, draw(x))).join('') + shelf(64) + low.map((x, i) => at(i * 64 + 42, 84, 56, draw(x))).join('') + shelf(144);
+    return choice({ ask: 'What is missing from the bottom shelf?', stage: svg(W, 154, art) }, svg(100, 100, draw(all[0])), sample(low, 3).map(x => svg(100, 100, draw(x))));
+  }
+  function secretPath(L) {
+    const [c, r] = by(L, [[3, 3], [3, 3], [4, 3], [4, 4], [4, 4], [5, 4], [5, 5]]), len = by(L, [3, 4, 4, 5, 6, 7, 8]);
+    for (;;) {
+      const path = [ri(0, c * r - 1)];
+      while (path.length < len) {
+        const p = path[path.length - 1], x = p % c, y = Math.floor(p / c);
+        const next = [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]].filter(([a, b]) => a >= 0 && a < c && b >= 0 && b < r).map(([a, b]) => b * c + a).filter(i => !path.includes(i));
+        if (!next.length) break;
+        path.push(pick(next));
+      }
+      if (path.length === len) return { ask: 'Cross on the same stones, in order', watch: 'Watch the safe stones…', kind: 'order', cols: c, skin: 'stone', opts: range(c * r).map(() => svg(100, 100, '')), answer: path, flash: { ms: by(L, [650, 600, 560, 520, 480, 440, 400]), order: true } };
+    }
+  }
+  function seatSwap(L) {
+    const n = by(L, [3, 4, 4, 5, 6, 6, 8]), cols = n > 4 ? Math.ceil(n / 2) : n, who = motes(n, L >= 6 ? { color: pick(MOTE.color) } : {});
+    const [a, b] = sample(range(n), 2), after = who.slice(); after[a] = who[b]; after[b] = who[a];
+    const art = svg(cols * 110, Math.ceil(n / cols) * 110, who.map((m, i) => at((i % cols) * 110 + 5, Math.floor(i / cols) * 110 + 5, 100, A.moteIn(m))).join(''));
+    return { ask: 'Tap the two who swapped seats', kind: 'set', cols, opts: after.map(A.mote), answer: [a, b], intro: { ask: 'Remember where everyone sits', art, ms: 1500 + n * 650 } };
+  }
+  const LATIN = {};
+  function latin(n) {
+    if (LATIN[n]) return LATIN[n];
+    const out = [], g = [];
+    (function fill(i) {
+      if (i === n * n) { out.push(g.slice()); return; }
+      const r = Math.floor(i / n), c = i % n;
+      for (let v = 0; v < n; v++) {
+        let ok = true;
+        for (let k = 0; k < c && ok; k++) ok = g[r * n + k] !== v;
+        for (let k = 0; k < r && ok; k++) ok = g[k * n + c] !== v;
+        if (ok) { g[i] = v; fill(i + 1); }
+      }
+      g.length = i;
+    })(0);
+    return LATIN[n] = out;
+  }
+  function squareGarden(L) {
+    const n = L <= 2 ? 3 : 4, all = latin(n), g = pick(all), t = ri(0, n * n - 1), hide = new Set([t]);
+    for (const i of shuffle(range(n * n))) { // clear plots while the "?" still has only one answer
+      if (hide.size > by(L, [2, 4, 4, 6, 8, 10, 12])) break;
+      if (hide.has(i)) continue;
+      hide.add(i);
+      if (all.some(x => x[t] !== g[t] && x.every((v, k) => hide.has(k) || v === g[k]))) hide.delete(i);
+    }
+    const s = sample(SHAPE_NAMES, n), c = sample(COLOR_NAMES, n), o = v => A.shapeIn(s[v], c[v]);
+    const art = g.map((v, i) => { const x = (i % n) * 64, y = Math.floor(i / n) * 64; return `<rect x="${x + 3}" y="${y + 3}" width="58" height="58" rx="8" fill="${i === t ? '#FFF4D9' : '#E3F3DC'}" stroke="${INK}" stroke-width="${i === t ? 4 : 2}"/>` + (i === t ? text(x + 32, y + 34, 40, '?') : hide.has(i) ? '' : at(x + 9, y + 9, 46, o(v))); }).join('');
+    return choice({ ask: 'Every row and column has one of each. What grows at “?”', share: 0.56, stage: svg(n * 64, n * 64, art) }, svg(100, 100, o(g[t])), range(n).filter(v => v !== g[t]).map(v => svg(100, 100, o(v))));
+  }
+  const crate = c => `<g stroke="${INK}" stroke-width="4" stroke-linejoin="round"><rect x="12" y="40" width="76" height="48" rx="6" fill="${COLORS[c]}"/><path d="M8 40 20 18H80L92 40Z" fill="${COLORS[c]}"/><path d="M12 62H88" stroke-width="3"/><rect x="42" y="52" width="16" height="20" rx="4" fill="#fff"/></g>`;
+  function treasureTags(L) {
+    const n = by(L, [3, 3, 3, 4, 4, 5, 5]), k = by(L, [n, n, 1, 1, 1, 2, 2]);
+    for (;;) {
+      const cols = sample(COLOR_NAMES, n), t = ri(0, n - 1);
+      const tags = range(n).map(() => ({ not: k === n ? L === 2 || Math.random() < 0.6 : Math.random() < 0.55, at: ri(0, n - 1) }));
+      const fits = range(n).filter(x => tags.filter(g => (g.at === x) !== g.not).length === k);
+      if (fits.length !== 1 || fits[0] !== t || new Set(tags.map(g => g.at + '' + g.not)).size < Math.min(n, L <= 2 ? 2 : 3)) continue;
+      const art = tags.map((g, i) => at(0, i * 62, 60, crate(cols[i])) + text(76, i * 62 + 33, 31, `“It is ${g.not ? 'not ' : ''}in the ${cols[g.at]} box”`, INK, 'start')).join('');
+      return choice({ ask: k === n ? 'Every box tells the truth. Where is the star?' : `Only ${k} of these ${k === 1 ? 'is' : 'are'} true. Where is the star?`, share: 0.55, stage: svg(570, n * 62, art) }, svg(100, 100, crate(cols[t])), cols.filter((_, i) => i !== t).map(c => svg(100, 100, crate(c))));
+    }
+  }
+  function frogHops(L) {
+    const n = by(L, [2, 2, 3, 3, 4, 3, 4]), big = by(L, [5, 9, 9, 25, 30, 12, 9]), unit = L === 7 ? 0.5 : 1;
+    const minus = v => String(v).replace('-', '−');
+    let at0, hops, end;
+    do {
+      at0 = (L === 6 ? ri(-9, 6) : ri(1, by(L, [9, 20, 30, 60, 90, 1, 20]))) * unit;
+      hops = range(n).map(i => ri(1, big) * unit * (L === 1 ? 1 : i === 1 || Math.random() < 0.35 ? -1 : 1));
+      end = hops.reduce((s, h) => s + h, at0);
+    } while (L < 6 && hops.some((_, i) => hops.slice(0, i + 1).reduce((s, h) => s + h, at0) < 0) || end === at0);
+    const pad = (x, s) => `<ellipse cx="${x}" cy="92" rx="38" ry="20" fill="#2FA866" stroke="${INK}" stroke-width="4"/>` + text(x, 94, 28, s, '#fff');
+    const art = pad(44, minus(at0)) + hops.map((h, i) => `<path d="M${44 + i * 120} 66Q${104 + i * 120} 8 ${158 + i * 120} 62m-16-4 16 6 4-17" fill="none" stroke="${INK}" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>` + text(104 + i * 120, 16, 30, (h > 0 ? '+' : '−') + Math.abs(h)) + pad(164 + i * 120, i === n - 1 ? '?' : '')).join('');
+    return choice({ ask: 'Where does the frog land?', stage: svg(n * 120 + 88, 116, art) }, label(minus(end)), nearby(end, 3, unit, L >= 6 ? -999 : 0).map(v => label(minus(v))));
+  }
+  const prime = v => { for (let i = 2; i * i <= v; i++) if (v % i === 0) return false; return v > 1; };
+  function numberDetective(L) {
+    const n = by(L, [4, 4, 5, 6, 6, 8, 8]), want = by(L, [1, 2, 2, 2, 3, 3, 3]), top = by(L, [20, 50, 60, 99, 99, 99, 99]);
+    const digits = v => String(v).split('').reduce((s, d) => s + +d, 0);
+    const clue = {
+      odd: t => t % 2 ? ['is odd', v => v % 2 === 1] : ['is even', v => v % 2 === 0],
+      more: t => { const x = Math.max(1, t - ri(1, 9)); return [`is more than ${x}`, v => v > x]; },
+      less: t => { const x = t + ri(1, 9); return [`is less than ${x}`, v => v < x]; },
+      ends: t => [`ends in ${t % 10}`, v => v % 10 === t % 10],
+      times: t => { const m = shuffle([3, 4, 5, 6, 7, 8, 9]).find(x => t % x === 0); return m && [`is in the ${m} times table`, v => v % m === 0]; },
+      sum: t => [`has digits that add up to ${digits(t)}`, v => digits(v) === digits(t)],
+      prime: t => prime(t) ? ['is a prime number', prime] : ['is not a prime number', v => !prime(v)],
+      square: t => Number.isInteger(Math.sqrt(t)) && ['is a square number', v => Number.isInteger(Math.sqrt(v))],
+      factor: t => { const m = t * ri(2, 4); return t < 40 && [`divides exactly into ${m}`, v => m % v === 0]; }
+    };
+    const kinds = by(L, [['more', 'less'], ['odd', 'more', 'less'], ['odd', 'more', 'less', 'ends'], ['odd', 'more', 'less', 'times'], ['odd', 'more', 'less', 'times', 'sum'], ['odd', 'less', 'times', 'sum', 'prime'], ['more', 'less', 'times', 'sum', 'prime', 'square', 'factor']]);
+    for (;;) {
+      const all = sample(range(top).map(i => i + 1), n), t = all[0], cl = sample(kinds, want).map(k => clue[k](t));
+      if (cl.some(c => !c)) continue;
+      const left = c => all.filter(v => c.every(k => k[1](v))).length;
+      if (left(cl) !== 1 || want > 1 && cl.some(c => left(cl.filter(k => k !== c)) === 1)) continue;
+      return choice({ ask: 'Which number fits every clue?', stage: svg(560, want * 50 + 14, cl.map((c, i) => text(280, 32 + i * 50, 36, 'It ' + c[0])).join('')) }, label(t), all.slice(1).map(v => label(v)));
+    }
+  }
+  function mirrorLake(L) {
+    const n = by(L, [3, 3, 4, 4, 5, 5, 5]), k = L <= 2 ? 1 : L <= 5 ? 2 : 3, cols = sample(COLOR_NAMES, k).map(c => COLORS[c]);
+    const flipV = g => g.slice().reverse(), flipH = g => g.map(r => r.slice().reverse()), id = g => JSON.stringify(g);
+    let g; do g = range(n).map(() => range(n).map(() => Math.random() < 0.5 ? ri(1, k) : 0)); while (new Set([g, flipV(g), flipH(g), flipV(flipH(g))].map(id)).size < 4);
+    const right = flipV(g), seen = new Set([id(right)]), wrong = [];
+    const add = x => { if (wrong.length < 3 && !seen.has(id(x))) { seen.add(id(x)); wrong.push(x); } };
+    const nudge = () => { const x = right.map(r => r.slice()), r = ri(0, n - 1), c = ri(0, n - 1); x[r][c] = pick(range(k + 1).filter(v => v !== x[r][c])); return x; };
+    if (L <= 4) { add(g); add(flipH(right)); } else add(pick([g, flipH(right)]));
+    while (wrong.length < 3) add(nudge());
+    const u = 90 / n, tiles = x => x.map((r, i) => r.map((v, j) => `<rect x="${5 + j * u}" y="${5 + i * u}" width="${u}" height="${u}" fill="${v ? cols[v - 1] : '#fff'}" stroke="${INK}" stroke-width="2"/>`).join('')).join('');
+    const stage = svg(230, 146, `<g transform="translate(65 0)">${tiles(g)}</g><rect x="0" y="100" width="230" height="46" rx="8" fill="#8CC8F2"/><path d="M12 116q10-8 20 0t20 0M176 116q10-8 20 0t20 0M30 134q10-8 20 0M180 134q10-8 20 0" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"/>` + text(115, 124, 34, '?'));
+    return choice({ ask: 'What does it look like in the lake?', corner: true, stage }, svg(100, 100, tiles(right)), wrong.map(x => svg(100, 100, tiles(x))));
+  }
+  function skyline(L) {
+    const n = by(L, [2, 3, 3, 3, 4, 4, 4]), top = by(L, [3, 3, 4, 4, 4, 5, 5]), side = L >= 4 ? pick(['front', 'left', 'right']) : 'front';
+    let g, v;
+    do {
+      g = range(n).map(() => range(n).map(() => ri(L >= 3 ? 0 : 1, top)));
+      const rows = g.map(r => Math.max(...r)), cols = range(n).map(c => Math.max(...g.map(r => r[c])));
+      v = side === 'front' ? cols : side === 'left' ? rows : rows.slice().reverse(); // what is on the viewer's left comes first
+    } while (new Set(v).size < 2);
+    const seen = new Set([v.join()]), wrong = [], add = x => { if (wrong.length < 3 && !seen.has(x.join())) { seen.add(x.join()); wrong.push(x); } };
+    add(v.slice().reverse());
+    while (wrong.length < 3) { const x = v.slice(), i = ri(0, n - 1); x[i] = Math.max(1, Math.min(top, x[i] + pick([-1, 1]))); add(Math.random() < 0.3 ? shuffle(x) : x); }
+    const u = 40, S = n * u, shade = ['#fff', '#DCE8F8', '#B9D2F3', '#92B8EC', '#6A9BE2', '#4A80D0'];
+    const map = g.map((r, i) => r.map((h, j) => `<rect x="${60 + j * u}" y="${6 + i * u}" width="${u}" height="${u}" fill="${shade[h]}" stroke="${INK}" stroke-width="2.5"/>` + text(60 + j * u + u / 2, 7 + i * u + u / 2, 24, h)).join('')).join('');
+    const eye = { front: [60 + S / 2, S + 36, 0], left: [28, 6 + S / 2, 90], right: [S + 92, 6 + S / 2, -90] }[side];
+    const looker = `<g transform="translate(${eye[0]} ${eye[1]}) rotate(${eye[2]})" stroke="${INK}" stroke-width="3" stroke-linejoin="round"><path d="M0-26 14-8H-14Z" fill="#FF7A4D"/><path d="M-20 8Q0-10 20 8 0 26-20 8Z" fill="#fff"/><circle cy="8" r="6" fill="${INK}"/></g>`;
+    const city = x => { const w = 88 / n, h = 86 / top; return svg(100, 100, x.map((a, i) => range(a).map(z => `<rect x="${6 + i * w}" y="${93 - (z + 1) * h}" width="${w}" height="${h}" fill="#6A9BE2" stroke="${INK}" stroke-width="2.5"/>`).join('')).join('') + `<path d="M2 93H98" stroke="${INK}" stroke-width="4"/>`); };
+    return choice({ ask: 'The map shows how tall each tower is. What does the eye see?', corner: true, share: 0.5, stage: svg(S + 120, S + 66, map + looker) }, city(v), wrong.map(city));
+  }
+
+  /* ---------- HANDS-ON GAMES: tapping changes the board until it is solved ----------
+     kind 'do' adds: state, face(i, state) -> svg, press(i, state) -> false to ignore or 'miss',
+     done(state), scene(state) -> stage svg (optional), max taps, misses allowed.
+     answer is one list of taps that solves it. */
+  const hands = q => { q.kind = 'do'; q.opts = range(q.size).map(i => q.face(i, q.state)); if (q.scene) q.stage = q.scene(q.state); return q; };
+
+  function tidyUp(L) {
+    const n = by(L, [6, 8, 9, 12, 12, 16, 20]);
+    for (;;) {
+      const cols = sample(COLOR_NAMES, 3), shapes = sample(SHAPE_NAMES, 3), c = cols[0], s = shapes[0], one = { cross: 'plus', hex: 'hexagon', bolt: 'lightning bolt' }[s] || s;
+      const all = range(n).map(() => [pick(shapes), Math.random() < 0.4 ? c : pick(cols)]), isC = x => x[1] === c, isS = x => x[0] === s;
+      const [ask, rule] = by(L, [
+        [`Clear away everything ${c}`, isC], [`Clear away every ${one}`, isS], [`Clear away everything that is not ${c}`, x => !isC(x)],
+        [`Clear away everything ${c}, but keep each ${one}`, x => isC(x) && !isS(x)], [`Keep only what is ${c} or a ${one}`, x => !isC(x) && !isS(x)],
+        [`Keep only each ${c} ${one}`, x => !(isC(x) && isS(x))], [`Clear what is ${c} or a ${one}, but not both`, x => isC(x) !== isS(x)]
+      ]);
+      const answer = range(n).filter(i => rule(all[i]));
+      if (answer.length < 2 || answer.length > Math.min(n - 1, 9)) continue;
+      return hands({ ask, size: n, answer, state: range(n).map(() => 1), max: 99, misses: 0,
+        face: (i, st) => svg(100, 100, st[i] ? A.shapeIn(all[i][0], all[i][1]) : ''),
+        press: (i, st) => { if (!st[i]) return false; if (!answer.includes(i)) return 'miss'; st[i] = 0; },
+        done: st => answer.every(i => !st[i]) });
+    }
+  }
+  function pairUp(L) {
+    const p = by(L, [2, 3, 4, 5, 6, 6, 8]), n = p * 2, cols = by(L, [2, 3, 4, 5, 4, 4, 4]);
+    const kinds = L >= 6 ? motes(p, { color: pick(MOTE.color) }).map(A.moteIn) : sample(SHAPE_NAMES, p).map((s, i) => A.shapeIn(s, COLOR_NAMES[i % 5]));
+    const deck = shuffle(range(n).map(i => i >> 1)), back = `<rect x="6" y="6" width="88" height="88" rx="14" fill="#19B394" stroke="${INK}" stroke-width="4"/><path d="M50 26 74 50 50 74 26 50Z" fill="#FFC21A" stroke="${INK}" stroke-width="4"/>`;
+    const art = svg(cols * 110, n / cols * 110, deck.map((k, i) => at((i % cols) * 110 + 5, Math.floor(i / cols) * 110 + 5, 100, kinds[k])).join(''));
+    return hands({ ask: 'Flip the cards and find every pair', cols, size: n, answer: [].concat(...range(p).map(k => range(n).filter(i => deck[i] === k))),
+      intro: { ask: 'Remember where the pairs are', art, ms: 1500 + n * 450 }, state: { up: [], found: [] }, max: 99, misses: by(L, [2, 2, 3, 3, 4, 4, 5]),
+      face: (i, st) => svg(100, 100, st.up.includes(i) || st.found.includes(i) ? kinds[deck[i]] : back),
+      press: (i, st) => {
+        if (st.up.length === 2) st.up = [];
+        if (st.up.includes(i) || st.found.includes(i)) return false;
+        st.up.push(i);
+        if (st.up.length < 2) return undefined;
+        if (deck[st.up[0]] !== deck[st.up[1]]) return 'miss';
+        st.found.push(...st.up); st.up = [];
+      },
+      done: st => st.found.length === n });
+  }
+  function lampLighter(L) {
+    const [c, r, k] = by(L, [[4, 1, 1], [5, 1, 2], [3, 3, 1], [3, 3, 2], [3, 3, 3], [4, 3, 3], [4, 4, 4]]), n = c * r;
+    const near = i => [i].concat(i % c ? [i - 1] : [], i % c < c - 1 ? [i + 1] : [], i >= c ? [i - c] : [], i < n - c ? [i + c] : []);
+    const flip = (i, st) => near(i).forEach(j => { st[j] = !st[j]; }), state = range(n).map(() => true), answer = sample(range(n), k);
+    answer.forEach(i => flip(i, state));
+    if (state.every(Boolean)) return lampLighter(L);
+    const lamp = on => `<g stroke="${INK}" stroke-width="4" stroke-linejoin="round"><path d="M50 10A28 28 0 0 1 64 62V70H36V62A28 28 0 0 1 50 10Z" fill="${on ? '#FFC21A' : '#8B95A7'}"/><path d="M38 78H62M42 87H58" stroke-linecap="round"/></g>`;
+    return hands({ ask: 'Each tap switches a lamp and its neighbors. Light them all', cols: c, size: n, answer, state, max: 14 + k * 4,
+      face: (i, st) => svg(100, 100, lamp(st[i])), press: flip, done: st => st.every(Boolean) });
+  }
+  function fairShare(L) {
+    const n = by(L, [3, 4, 4, 5, 6, 6, 7]), top = by(L, [6, 9, 15, 20, 25, 40, 60]);
+    for (;;) {
+      const v = range(n).map(() => ri(1, top)), blue = sample(range(n), Math.max(1, Math.floor(n / 2))), red = range(n).filter(i => !blue.includes(i));
+      const sum = list => list.reduce((s, i) => s + v[i], 0);
+      v[red[0]] = sum(blue) - sum(red.slice(1));
+      if (v[red[0]] < 1 || v[red[0]] > top * 1.5) continue;
+      const names = range(n).map(() => pick(SNACK_NAMES)), left = st => range(n).filter(i => !st[i]), right = st => range(n).filter(i => st[i]);
+      const plate = (x, fill, t) => `<ellipse cx="${x}" cy="58" rx="98" ry="42" fill="${fill}" stroke="${INK}" stroke-width="5"/>` + text(x, 60, 52, t);
+      return hands({ ask: 'Move snacks until both plates have the same total', corner: true, size: n, answer: blue, state: range(n).map(() => 0), max: 12 + n * 3,
+        scene: st => svg(500, 116, plate(110, '#FF9B78', sum(left(st))) + text(250, 60, 48, sum(left(st)) === sum(right(st)) ? '=' : '≠') + plate(390, '#8DBBFF', sum(right(st)))),
+        face: (i, st) => svg(100, 100, `<rect width="100" height="100" rx="12" fill="${st[i] ? '#8DBBFF' : '#FF9B78'}"/>` + at(27, 4, 48, A.snackIn(names[i])) + text(50, 77, 36, v[i])),
+        press: (i, st) => { st[i] = st[i] ? 0 : 1; }, done: st => sum(left(st)) === sum(right(st)) });
+    }
+  }
+  function quiltTurn(L) {
+    const [c, r, k] = by(L, [[2, 2, 1], [2, 2, 3], [3, 2, 3], [3, 3, 3], [3, 3, 5], [4, 3, 5], [4, 4, 6]]), n = c * r;
+    const [a, b] = sample(COLOR_NAMES, 2).map(x => COLORS[x]), want = range(n).map(() => ri(0, 3)), state = want.slice();
+    const answer = [].concat(...sample(range(n), k).map(i => { const t = ri(1, L <= 2 ? 2 : 3); state[i] = (want[i] + 4 - t) % 4; return range(t).map(() => i); }));
+    const patch = t => `<g transform="rotate(${t * 90} 50 50)" stroke="${INK}" stroke-width="3"><rect width="100" height="100" fill="${b}"/><path d="M0 0H100L0 100Z" fill="${a}"/><circle cx="26" cy="26" r="11" fill="#fff"/></g>`;
+    return hands({ ask: 'Tap patches to turn them until they match the quilt', corner: true, cols: c, size: n, answer, state, max: 30 + k * 4, share: 0.4,
+      scene: () => svg(c * 100, r * 100, want.map((t, i) => at((i % c) * 100, Math.floor(i / c) * 100, 100, patch(t))).join('')),
+      face: (i, st) => svg(100, 100, patch(st[i])), press: (i, st) => { st[i] = (st[i] + 1) % 4; }, done: st => st.every((t, i) => t === want[i]) });
+  }
+
   const SKILLS = [
     { id: 'spot', name: 'Spot', line: 'Sharp eyes, quick taps', color: '#FF7A4D', type: 'Hawk Eye', about: 'You notice what other people miss.' },
     { id: 'remember', name: 'Remember', line: 'Hold it in your head', color: '#B08CF5', type: 'Treasure Chest', about: 'What goes into your memory stays there.' },
@@ -383,25 +613,39 @@
     { id: 'twins', skill: 'spot', name: 'Twin Hunt', pace: 4, how: 'Two motes look exactly alike. Tap both.', make: twinHunt },
     { id: 'crowd', skill: 'spot', name: 'Biggest Crowd', pace: 3.5, how: 'Tap the shape that appears most. Read carefully, because later on it asks for the least.', make: biggestCrowd },
     { id: 'fish', skill: 'spot', name: 'Fish Lane', pace: 2.5, how: 'Find the striped fish and tap the way it swims.', make: fishLane },
+    { id: 'fence', skill: 'spot', name: 'Through the Fence', pace: 3.5, how: 'Someone is hiding behind the fence. Tap who it is.', make: throughTheFence },
+    { id: 'lost', skill: 'spot', name: 'Lost and Found', pace: 5, how: 'Compare the two shelves. Tap what the bottom one is missing.', make: lostAndFound },
+    { id: 'tidy', skill: 'spot', name: 'Tidy Up', pace: 5, how: 'Read the job, then tap things to clear them off the board.', make: tidyUp },
     { id: 'echo', skill: 'remember', name: 'Echo Pads', pace: 6, how: 'Watch the pads light up, then tap them in the same order.', make: echoPads },
     { id: 'arrival', skill: 'remember', name: 'New Arrival', pace: 5.5, how: 'Remember the group. Then tap the mote who was not there.', make: newArrival },
     { id: 'lights', skill: 'remember', name: 'Night Lights', pace: 5, how: 'Some windows light up. When they go dark, tap the same ones.', make: nightLights },
     { id: 'wanted', skill: 'remember', name: 'Snack Orders', pace: 6, how: 'Remember which snack each mote wants.', make: whoWanted },
+    { id: 'path', skill: 'remember', name: 'Secret Path', pace: 6, how: 'Watch the stones light up, then cross on them in the same order.', make: secretPath },
+    { id: 'swap', skill: 'remember', name: 'Seat Swap', pace: 6.5, how: 'Remember the seats. Then tap the two motes who changed places.', make: seatSwap },
+    { id: 'pairs', skill: 'remember', name: 'Pair Up', pace: 10, how: 'Look at the cards before they turn over. Then flip them two at a time to find the pairs.', make: pairUp },
     { id: 'next', skill: 'reason', name: 'What’s Next?', pace: 4, how: 'Work out the pattern and tap what comes next.', make: whatsNext },
     { id: 'clues', skill: 'reason', name: 'Clue Club', pace: 5, how: 'Only one mote fits every clue. Tap it.', make: clueClub },
     { id: 'machine', skill: 'reason', name: 'Magic Machine', pace: 5.5, how: 'The machine always does the same thing. Tap what comes out last.', make: magicMachine },
     { id: 'finish', skill: 'reason', name: 'Finish Line', pace: 6, how: 'Use the clues to work out the race order.', make: finishLine },
+    { id: 'garden', skill: 'reason', name: 'Square Garden', pace: 5.5, how: 'Every row and every column has one of each shape. Work out the marked plot.', make: squareGarden },
+    { id: 'tags', skill: 'reason', name: 'Treasure Tags', pace: 7, how: 'Read what the boxes say, and check how many of them are true. Then find the star.', make: treasureTags },
+    { id: 'lamps', skill: 'reason', name: 'Lamp Lighter', pace: 7, how: 'Tapping a lamp switches it and the lamps touching it. Get them all lit.', make: lampLighter },
     { id: 'gap', skill: 'count', name: 'Gap Math', pace: 4, how: 'Tap the number that makes the sum true.', make: gapMath },
     { id: 'bite', skill: 'count', name: 'Big Bite', pace: 4, how: 'Tap the biggest value. Read carefully, because later on it asks for the smallest.', make: bigBite },
     { id: 'stall', skill: 'count', name: 'Snack Stall', pace: 5.5, how: 'Add up the price tags and tap the answer.', make: snackStall },
     { id: 'slice', skill: 'count', name: 'Slice It', pace: 4, how: 'Tap the pie that shows the same amount.', make: sliceIt },
+    { id: 'hops', skill: 'count', name: 'Frog Hops', pace: 5, how: 'Follow the frog’s hops and tap the number where it lands.', make: frogHops },
+    { id: 'detective', skill: 'count', name: 'Number Detective', pace: 5.5, how: 'Only one number fits every clue. Tap it.', make: numberDetective },
+    { id: 'share', skill: 'count', name: 'Fair Share', pace: 8, how: 'Tap a snack to move it to the other plate. Make both totals equal.', make: fairShare },
     { id: 'turned', skill: 'picture', name: 'Same But Turned', pace: 5, how: 'Find the same shape after a turn. Look out for mirror images.', make: sameButTurned },
     { id: 'fold', skill: 'picture', name: 'Fold and Poke', pace: 5, how: 'The paper is folded, then poked. Picture it opened out again.', make: foldAndPoke },
     { id: 'bird', skill: 'picture', name: 'Bird’s-Eye View', pace: 5.5, how: 'Picture the blocks from straight above and tap the matching view.', make: birdsEye },
-    { id: 'robot', skill: 'picture', name: 'Robot Route', pace: 5.5, how: 'Follow the arrows in your head. Tap the square where the robot stops.', make: robotRoute }
+    { id: 'robot', skill: 'picture', name: 'Robot Route', pace: 5.5, how: 'Follow the arrows in your head. Tap the square where the robot stops.', make: robotRoute },
+    { id: 'lake', skill: 'picture', name: 'Mirror Lake', pace: 5, how: 'Picture the pattern upside down in the water. Tap its reflection.', make: mirrorLake },
+    { id: 'skyline', skill: 'picture', name: 'Skyline', pace: 6, how: 'Read the tower heights on the map. Tap what you would see from the eye.', make: skyline },
+    { id: 'quilt', skill: 'picture', name: 'Quilt Turn', pace: 8, how: 'Each tap turns a patch. Make your quilt match the picture.', make: quiltTurn }
   ];
-  const LEVELS = ['Grade 2', 'Grade 3', 'Grade 4', 'Grade 5', 'Grade 6', 'Junior high', 'Challenge'];
   /* The difficulty ranks: one bird for each level. */
   const RANKS = ['Egg', 'Hatchling', 'Fledgling', 'Flyer', 'Swift', 'Hawk', 'Phoenix'];
-  window.Games = { SKILLS, GAMES, LEVELS, RANKS, pick, shuffle, sample, range };
+  window.Games = { SKILLS, GAMES, RANKS, pick, shuffle, sample, range };
 })();
