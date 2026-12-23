@@ -647,5 +647,7 @@
   ];
   /* The difficulty ranks: one bird for each level. */
   const RANKS = ['Egg', 'Hatchling', 'Fledgling', 'Flyer', 'Swift', 'Hawk', 'Phoenix'];
-  window.Games = { SKILLS, GAMES, RANKS, pick, shuffle, sample, range };
+  // Shared with more.js.
+  const kit = { ri, pick, shuffle, sample, range, by, choice, label, nearby, motes, newMote, changed, norm, turn, flip, poly, canon, polyArt, hands, birdsEye };
+  window.Games = { SKILLS, GAMES, RANKS, pick, shuffle, sample, range, kit };
 })();

@@ -12,19 +12,23 @@ const INPUTS = { phone: 'Monitor', touch: 'Touch smartboard', mouse: 'Monitor', 
     await p.goto(url); await p.click(`.seg:text-is("${mode}")`);
     if (shots && input === 'phone') await p.screenshot({ path: `${shots}/p-home.png` });
     if (shots && input === 'letters') { await p.screenshot({ path: `${shots}/m-home.png` }); await p.click('.m1'); await p.screenshot({ path: `${shots}/m-setup.png` }); await p.keyboard.press('Escape'); }
-    await p.click('.m3'); await p.click('.card'); await p.click('.rank'); await p.click('.ready .big'); await p.waitForTimeout(2500);
     let played = 0;
     const games = await p.evaluate(() => Games.GAMES.map(g => g.id));
-    for (const id of games) for (let L = 1; L <= 7; L++) {
+    for (const [k, id] of games.entries()) for (let L = 1; L <= 7; L++) {
+      if (k % 6 === 0 && L === 1 || id === 'burrow' && L % 2) { // a fresh round now and then, so its clock never runs out
+        await p.goto(url); await p.click(`.seg:text-is("${mode}")`); await p.click('.m3'); await p.click('.card'); await p.click('.rank'); await p.click('.ready .big'); await p.waitForTimeout(2500);
+      }
       const a = await p.evaluate(([id, L]) => {
-        const x = Thunk.panels()[0]; if (x.job) x.job.dead = true;
+        const x = Thunk.panels()[0]; for (const j of [x.job, x.ticker]) if (j) j.dead = true;
         x.over = false; x.game = Games.GAMES.find(g => g.id === id); x.level = L; x.q = x.game.make(L); x.taps = []; x.cur = -1; x.question(); x.was = x.right;
-        return { list: x.q.answer, cols: x.cols };
+        return { list: x.q.answer, cols: x.cols, pop: x.q.kind === 'pop' };
       }, [id, L]);
       if (shots && input === 'phone' && L === 7) await p.screenshot({ path: `${shots}/p-${id}.png` });
       if (shots && input === 'letters' && L === 5) await p.screenshot({ path: `${shots}/m-${id}.png` });
       let cur = 0; if (input === 'arrows') await p.keyboard.press('ArrowRight');
+      const up = i => a.pop && p.waitForFunction(i => Thunk.panels()[0].up.includes(i), i); // wait for it to pop up
       for (const i of a.list) {
+        await up(i);
         if (input === 'letters') await p.keyboard.press('ABCDEFGHIJKLMNOPQRSTUVWXYZ1234'[i].toLowerCase());
         else if (input === 'arrows') {
           const go = async (n, plus, minus) => { for (let k = 0; k < Math.abs(n); k++) await p.keyboard.press(n > 0 ? plus : minus); };
