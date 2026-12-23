@@ -96,6 +96,8 @@ h1, h2 { line-height: 1.05; font-weight: 800; }
 body.paused .fuse, body.paused .play svg * { animation-play-state: paused; } body.paused .play { visibility: hidden; }
 .play.beside { flex-direction: row; justify-content: space-evenly; }
 .stage.drag { touch-action: none; cursor: grab; }
+.hurry i { background: var(--bad); } .hurry b { color: var(--bad); }
+.hold { position: absolute; left: 0; right: 0; top: 56%; transform: translateY(-50%); padding: .5em; background: var(--team); font-size: 1.3em; line-height: 1.15; font-weight: 800; text-align: center; overflow-wrap: anywhere; pointer-events: none; } .hold:empty { display: none; } .waiting .play { opacity: .3; }
 /* pictures that move */
 .burrow .popper { transform: translateY(104px); transition: transform .22s; } .burrow .up .popper, .burrow .show .popper { transform: none; }
 .roam { animation: roam 3.2s ease-in-out infinite alternate; } @keyframes roam { from { transform: translate(-7px, 3px); } to { transform: translate(7px, -3px); } }

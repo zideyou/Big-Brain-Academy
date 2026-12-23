@@ -41,6 +41,10 @@ After a minute or two the game is at <https://zideyou.github.io/Thunk/>.
 
 You choose a difficulty before every Practice game and Brain Check. In a Team Race each team has its own, and you can change it before each round. Three right answers in a row makes the questions harder. Two misses in a row makes them easier, but a team never drops below the difficulty it chose. A team that wins a round by a lot starts the next one a step harder, unless you switch that off. As a rough guide for teachers, level 1 suits Grade 2, level 5 suits Grade 6 and level 6 suits junior high. The game does not show grades.
 
+## Playing all together
+
+Every team gets its next question at the same moment. A team that answers early waits until the others have answered too. Once one team has answered, the rest have at least 10 seconds to finish (longer in slower games), and then it counts as a miss.
+
 ## Points in a Team Race
 
 Faster answers earn more. Each question starts at double points, and the bonus drains away while the team thinks. The bar at the top of each team's side shows what the answer is worth right now. If a round to a points goal drags on, press **Pause**, then **End this round now**, and the team in front wins it.
