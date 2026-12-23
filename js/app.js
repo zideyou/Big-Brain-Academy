@@ -15,6 +15,11 @@
   let store = {};
   try { store = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { /* storage may be blocked */ }
   store = Object.assign({ sound: true, level: 1, best: {}, race: null, check: 0 }, store);
+  /* A phone starts in monitor mode, because it is most likely casting to one.
+     'touch' = people tap the board. 'monitor' = answers get letters to call out or press. */
+  if (!store.screen) store.screen = window.matchMedia && matchMedia('(any-pointer: coarse)').matches && Math.min(screen.width, screen.height) >= 600 ? 'touch' : 'monitor';
+  const onMonitor = () => store.screen === 'monitor';
+  const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ1234';
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) { /* fine */ } };
 
   /* ---------- sound ---------- */
@@ -148,7 +153,8 @@
       const d = this.dom; d.ask.textContent = ask; d.stage.innerHTML = stage || ''; d.opts.innerHTML = '';
       d.opts.className = 'opts ' + (this.q.skin || '');
       opts.forEach((o, i) => {
-        const b = el('button', 'opt', o); b.type = 'button'; b.setAttribute('aria-label', 'Answer ' + (i + 1));
+        const b = el('button', 'opt', o); b.type = 'button'; b.setAttribute('aria-label', 'Answer ' + LETTERS[i]);
+        if (this.letters) b.append(el('span', 'tagkey', LETTERS[i]));
         b.addEventListener('pointerdown', e => { if (e.button) return; e.preventDefault(); this.tap(i); });
         b.addEventListener('click', e => { if (e.detail === 0) this.tap(i); });
         d.opts.append(b);
@@ -161,21 +167,27 @@
       if (!q || !W || !H) return;
       const size = s => { const v = s && s.firstElementChild; return v && v.dataset.w ? [+v.dataset.w, +v.dataset.h] : null; };
       const st = size(d.stage), gap = Math.max(n > 12 ? 4 : 8, Math.min(W, H) * 0.022);
-      let stageH = 0;
-      if (st) {
-        const share = n ? (q.share || (n > 6 ? 0.32 : 0.42)) : 1;
-        const s = Math.min(W / st[0], H * share / st[1], n ? 3 : 4); stageH = st[1] * s;
-        d.stage.firstElementChild.style.cssText = `width:${st[0] * s}px;height:${stageH}px`;
+      const o = size(d.opts.firstElementChild) || [100, 100], ar = o[0] / o[1];
+      const fit = (w0, h0) => {
+        let best = [0, 1];
+        for (let c = q.cols || 1; c <= (q.cols || n); c++) {
+          const r = Math.ceil(n / c), w = Math.min((w0 - gap * (c - 1)) / c, (h0 - gap * (r - 1)) / r * ar, 300 * Math.max(1, ar));
+          if (w > best[0] + 0.5) best = [w, c];
+        }
+        return best;
+      };
+      let s = 0, best = [0, 1], beside = false;
+      if (st) s = Math.min(W / st[0], H * (n ? q.share || (n > 6 ? 0.32 : 0.42) : 1) / st[1], n ? 3 : 4);
+      if (n) best = fit(W, H - (st ? st[1] * s + gap * 2 : 0));
+      if (n && st && W > H * 1.5) { // on a wide, low screen the picture can sit beside the answers
+        const side = fit(W / 2 - gap, H);
+        if (side[0] > best[0] * 1.3) { beside = true; best = side; s = Math.min((W / 2 - gap) / st[0], H * 0.8 / st[1], 3); }
       }
+      d.play.classList.toggle('beside', beside);
+      if (st) d.stage.firstElementChild.style.cssText = `width:${st[0] * s}px;height:${st[1] * s}px`;
       if (!n) return;
-      const o = size(d.opts.firstElementChild) || [100, 100], ar = o[0] / o[1], room = H - (st ? stageH + gap * 2 : 0);
-      let best = [0, 1];
-      for (let c = q.cols || 1; c <= (q.cols || n); c++) {
-        const r = Math.ceil(n / c), w = Math.min((W - gap * (c - 1)) / c, (room - gap * (r - 1)) / r * ar);
-        if (w > best[0] + 0.5) best = [w, c];
-      }
-      const w = Math.floor(Math.min(best[0], 300 * Math.max(1, ar)));
-      d.opts.style.cssText = `grid-template-columns:repeat(${best[1]},${w}px);grid-auto-rows:${Math.floor(w / ar)}px;gap:${gap}px`;
+      const w = Math.floor(best[0]);
+      d.opts.style.cssText = `grid-template-columns:repeat(${best[1]},${w}px);grid-auto-rows:${Math.floor(w / ar)}px;gap:${gap}px;--key:${Math.max(12, Math.min(w, w / ar) * 0.2)}px`;
       this.cols = best[1];
     }
     tap(i) {
@@ -218,6 +230,10 @@
       else { const x = this.cur % c + dx, y = Math.floor(this.cur / c) + dy, t = y * c + x; if (x >= 0 && x < c && y >= 0 && t < n) this.cur = t; }
       [...this.dom.opts.children].forEach((k, i) => k.classList.toggle('cur', i === this.cur));
     }
+    key(ch) {
+      const i = LETTERS.indexOf(ch);
+      if (i >= 0 && i < this.dom.opts.children.length) this.tap(i);
+    }
     press() { if (this.cur >= 0) this.tap(this.cur); else this.move(0, 0); }
     end() { this.over = true; this.open = false; stop(this.job); }
   }
@@ -232,7 +248,9 @@
     mode('m1', 'Team Race', '2 to 4 teams, together or in turns', raceSetup);
     mode('m2', 'Brain Check', 'One game from each skill, then a score', checkSetup);
     mode('m3', 'Practice', 'Pick any game and beat your best', () => practice());
-    s.append(hero, nav);
+    const where = chooser('Playing on', [['touch', 'Touch smartboard'], ['monitor', 'Monitor']], store.screen, v => { store.screen = v; save(); tip(); }, 'line where');
+    const help = el('p', 'tip'), tip = () => { help.textContent = onMonitor() ? 'Cast your phone to the monitor. Students call out a letter and you tap it. A mouse or keyboard works too.' : 'Tap answers right on the board.'; };
+    tip(); s.append(hero, nav, where, help);
   }
 
   /* ---------- choosing a game: skill first, then game ---------- */
@@ -270,6 +288,12 @@
     return icons[g.id];
   }
 
+  /* Keep a casting phone awake while students think. */
+  let awake;
+  function stayAwake() {
+    if (navigator.wakeLock && !document.hidden) navigator.wakeLock.request('screen').then(w => { if (awake) awake.release(); awake = w; }).catch(() => {});
+  }
+
   /* ---------- a round: one or more panels against the clock ---------- */
   function round(o) {
     const s = screen('round', () => pause(o.quit)), skill = skillOf(o.game);
@@ -278,7 +302,7 @@
     const clock = el('div', 'clock', '<i></i><b></b>'), fill = clock.firstChild, num = clock.lastChild;
     bar.append(button('ghost', 'Pause', () => pause(o.quit)), el('h1', '', o.game.name), clock);
     const field = el('div', 'field-of-play n' + o.players.length); s.append(bar, field);
-    panels = o.players.map(p => { const x = new Panel(Object.assign({ game: o.game }, p)); field.append(x.el); return x; });
+    panels = o.players.map(p => { const x = new Panel(Object.assign({ game: o.game, letters: onMonitor() && o.players.length === 1 }, p)); field.append(x.el); return x; });
     relayout = () => panels.forEach(p => p.layout());
     let left = o.seconds * 1000, shown = -1;
     const draw = () => { const n = Math.ceil(left / 1000); if (n !== shown) { shown = n; num.textContent = n; clock.classList.toggle('low', n <= 5); if (n <= 5 && n > 0) sound('tick'); } fill.style.transform = `scaleX(${left / o.seconds / 1000})`; };
@@ -293,6 +317,7 @@
     });
     intro.firstChild.append(go); over.append(intro); go.focus();
     function begin() {
+      stayAwake();
       panels.forEach(p => p.next());
       const t = every(dt => {
         left = Math.max(0, left - dt); draw();
@@ -361,6 +386,7 @@
   function raceSetup() {
     const c = store.race = Object.assign({ teams: 2, style: 'together', rounds: 5, seconds: 45, names: TEAM.map(t => t.name), levels: [1, 1, 1, 1] }, store.race);
     const s = screen('setup', home); s.append(topbar('Team Race', home));
+    if (c.screen !== store.screen) { c.screen = store.screen; c.style = onMonitor() ? 'turns' : 'together'; save(); }
     const box = el('div', 'box wide'), teams = el('div', 'teams');
     const draw = () => {
       teams.innerHTML = '';
@@ -374,12 +400,19 @@
         t.append(name, lv); teams.append(t);
       });
     };
-    const set = k => v => { c[k] = v; save(); if (k === 'teams') draw(); if (k === 'style') hint(); };
-    const note = el('p', 'note'), hint = () => { note.textContent = c.style === 'together' ? 'Best on a touch smartboard: every team has its own side. With a keyboard, team 1 uses W A S D and Space, team 2 uses the arrow keys and Enter.' : 'Best on a monitor, or with a phone casting: one team plays at a time and calls out answers while you tap.'; };
-    box.append(chooser('Teams', [[2, '2'], [3, '3'], [4, '4']], c.teams, set('teams')), teams,
-      chooser('How to play', [['together', 'All together'], ['turns', 'Take turns']], c.style, set('style')), note);
+    const set = k => v => { c[k] = v; save(); if (k === 'teams') draw(); how(); };
+    const note = el('p', 'note'), styles = el('div');
+    const how = () => {
+      const crowd = onMonitor() && c.teams > 2; // one keyboard only has room for two teams
+      if (crowd) c.style = 'turns';
+      styles.innerHTML = '';
+      styles.append(chooser('How to play', crowd ? [['turns', 'Take turns']] : [['together', 'All together'], ['turns', 'Take turns']], c.style, set('style')));
+      note.textContent = c.style === 'turns' ? (onMonitor() ? 'One team plays at a time. They call out a letter and you tap it on your phone.' : 'One team plays at a time and has the whole board.')
+        : onMonitor() ? 'This one needs a keyboard, not a phone. Team 1 uses W A S D and Space, team 2 uses the arrow keys and Enter.' : 'Every team has its own side of the board and taps its own answers.';
+    };
+    box.append(chooser('Teams', [[2, '2'], [3, '3'], [4, '4']], c.teams, set('teams')), teams, styles, note);
     const two = el('div', 'pair'); two.append(chooser('Rounds', [[3, '3'], [5, '5'], [7, '7']], c.rounds, set('rounds')), chooser('Seconds each', [[30, '30'], [45, '45'], [60, '60'], [90, '90']], c.seconds, set('seconds')));
-    draw(); hint();
+    draw(); how();
     box.append(two, button('big', 'Choose the first game', () => racePick({ cfg: JSON.parse(JSON.stringify(c)), round: 1, totals: range(c.teams).map(() => 0) })));
     s.append(box);
   }
@@ -434,6 +467,9 @@
     const tag = e.target.tagName;
     if (e.key === 'Escape' && back) { back(); return; }
     if (tag === 'INPUT' || tag === 'SELECT' || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (panels.length === 1 && panels[0].letters && !over.firstChild && /^(Key[A-Z]|Digit[1-4])$/.test(e.code)) {
+      e.preventDefault(); if (!e.repeat) panels[0].key(e.code.slice(-1)); return;
+    }
     const k = KEYS.findIndex(m => e.code in m); if (k < 0) return;
     const a = KEYS[k][e.code];
     if (panels.length && !over.firstChild) {
@@ -443,7 +479,7 @@
   });
   let rt; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => relayout && relayout(), 60); });
   document.addEventListener('contextmenu', e => { if (e.target.closest && e.target.closest('.panel')) e.preventDefault(); });
-  document.addEventListener('visibilitychange', () => { if (document.hidden && panels.length && !over.firstChild && back) back(); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && awake) stayAwake(); if (document.hidden && panels.length && !over.firstChild && back) back(); });
   window.Thunk = { panels: () => panels, home };
   home();
 })();
