@@ -112,6 +112,7 @@ body.paused .fuse, body.paused .play svg * { animation-play-state: paused; } bod
 .window .tagkey { background: var(--paper); color: var(--ink); }
 .watch .opt { cursor: default; }
 .opt.lit { background: var(--yellow); box-shadow: inset 0 0 0 6px var(--ink); transform: scale(1.05); }
+.orbit .opt.lit { transform: none; }
 .opt.held { background: #CFE3FF; box-shadow: inset 0 0 0 6px #1F62C7; }
 .opt.good { background: #C9F2DF; box-shadow: inset 0 0 0 7px var(--good); animation: thunk .3s; }
 .opt.show { box-shadow: inset 0 0 0 7px var(--good); background: #C9F2DF; }

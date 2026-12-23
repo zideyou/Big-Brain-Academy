@@ -1,6 +1,6 @@
 /* Thunk! question makers.
    make(level) takes a level from 1 to 7 and returns one question:
-   { ask, stage?, corner? (true if the top left of an answer matters, so its letter sits beside it), opts:[svg], answer:[indexes], kind:'pick'|'set'|'order'|'do', cols?,
+   { ask, stage?, corner? (true if the top left of an answer matters, so its letter sits beside it), opts:[svg], answer:[indexes], kind:'pick'|'set'|'order'|'do'|'time', cols?,
      intro?:{ask, art, ms}, flash?:{ms, order} }
    'pick'  tap the one answer       'set'  tap every answer, any order
    'order' tap the answers in order  'do' see the hands-on games below */
@@ -600,6 +600,67 @@
       face: (i, st) => svg(100, 100, patch(st[i])), press: (i, st) => { st[i] = (st[i] + 1) % 4; }, done: st => st.every((t, i) => t === want[i]) });
   }
 
+  /* ---------- FIVE MORE: reactions, numbers, weights, time and layers ---------- */
+  /* kind 'time': a light runs along `path`; tap the answer while the light is on it. */
+  function cometCatch(L) {
+    const [n, cols] = by(L, [[5, 0], [6, 0], [8, 4], [8, 4], [9, 3], [12, 4], [12, 4]]), t = ri(0, n - 1), color = pick(COLOR_NAMES);
+    let path = range(n);
+    if (L === 3 || L === 4) path = [0, 1, 2, 3, 7, 6, 5, 4]; // round the edge
+    if (L >= 5) path = shuffle(path); // hops about, so nobody can count it in
+    const planet = c => svg(100, 100, `<circle cx="50" cy="50" r="28" fill="${c}" stroke="${INK}" stroke-width="5"/><ellipse cx="50" cy="50" rx="44" ry="11" fill="none" stroke="${INK}" stroke-width="5" transform="rotate(-18 50 50)"/>`);
+    return { ask: `Tap the ${color} planet when the comet lands on it`, kind: 'time', skin: 'orbit', cols, opts: range(n).map(i => planet(i === t ? COLORS[color] : '#DAD9E3')), answer: [t], path, ms: by(L, [800, 700, 600, 520, 620, 540, 460]), laps: 3 };
+  }
+  function lockerCodes(L) {
+    const n = by(L, [1, 2, 2, 3, 3, 4, 4]), d = by(L, [3, 2, 3, 3, 4, 4, 5]), cols = sample(COLOR_NAMES, n), codes = [];
+    while (codes.length < n) { const c = range(d).map(() => ri(0, 9)).join(''); if (!codes.includes(c) && new Set(c).size > 1) codes.push(c); }
+    const door = (c, s) => `<g stroke="${INK}" stroke-width="4"><rect x="4" y="4" width="132" height="142" rx="10" fill="${COLORS[c]}"/><path d="M30 24H110M30 38H110" stroke-linecap="round"/><rect x="14" y="58" width="112" height="46" rx="8" fill="#fff"/><circle cx="118" cy="124" r="7" fill="#fff"/></g>` + text(70, 82, 34, s);
+    const i = ri(0, n - 1), right = codes[i], wrong = new Set(shuffle(codes.filter(c => c !== right)).slice(0, 2));
+    while (wrong.size < 3) { // near misses: two digits swapped, or one digit off
+      const x = right.split(''), a = ri(0, d - 1), b = ri(0, d - 1);
+      if (Math.random() < 0.5) [x[a], x[b]] = [x[b], x[a]]; else x[a] = String((+x[a] + ri(1, 9)) % 10);
+      if (x.join('') !== right) wrong.add(x.join(''));
+    }
+    const art = svg(n * 150 - 10, 150, codes.map((c, j) => `<g transform="translate(${j * 150} 0)">${door(cols[j], c)}</g>`).join(''));
+    return choice({ ask: 'Which code opens this locker?', stage: svg(140, 150, door(cols[i], '?')), intro: { ask: n > 1 ? 'Remember every locker’s code' : 'Remember the code', art, ms: 1200 + n * d * 420 } }, label(right), [...wrong].map(w => label(w)));
+  }
+  function raftCrossing(L) {
+    const k = by(L, [2, 2, 2, 3, 3, 3, 4]), n = by(L, [3, 3, 4, 4, 4, 5, 5]), top = by(L, [9, 15, 20, 20, 30, 40, 50]), sum = a => a.reduce((x, y) => x + y, 0);
+    for (;;) {
+      const crews = range(n).map(() => range(k).map(() => ri(1, top))).sort((a, b) => sum(b) - sum(a)), over = ri(1, n - 2), best = crews[over], limit = sum(best) + ri(0, 2);
+      if (new Set(crews.map(sum)).size < n || sum(crews[over - 1]) <= limit || sum(crews[0]) - sum(crews[n - 1]) > top) continue;
+      const who = motes(k), o = c => svg(k * 74, 104, c.map((w, i) => at(i * 74 + 6, 0, 62, A.moteIn(who[i])) + text(i * 74 + 37, 84, 34, w)).join(''));
+      const raft = svg(360, 104, `<path d="M0 74q15-12 30 0t30 0 30 0 30 0 30 0 30 0 30 0 30 0 30 0 30 0 30 0 30 0V104H0Z" fill="#8CC8F2"/><rect x="60" y="48" width="240" height="24" rx="12" fill="#C98A4B" stroke="${INK}" stroke-width="4"/>` + text(180, 24, 34, `Holds ${limit}`));
+      return choice({ ask: 'Which is the heaviest crew that will not sink the raft?', corner: true, stage: raft }, o(best), crews.filter(c => c !== best).map(o));
+    }
+  }
+  function busStop(L) {
+    const step = by(L, [60, 30, 15, 5, 5, 5, 1]), n = by(L, [3, 3, 4, 4, 3, 4, 4]), cols = sample(COLOR_NAMES, n), show = t => `${Math.floor(t / 60) % 12 || 12}:${String(t % 60).padStart(2, '0')}`;
+    const now = ri(2 * 60 / step, 8 * 60 / step) * step, reach = by(L, [3, 5, 6, 12, 10, 24, 110]), times = new Set();
+    while (times.size < n) { const t = now + ri(L === 1 ? 1 : -Math.min(reach, Math.floor(60 / step)), reach) * step; if (t !== now && (times.size || t > now)) times.add(t); }
+    const list = [...times], later = list.filter(t => t > now), next = Math.min(...later);
+    const hand = (a, len, w) => `<path d="M100 100L${(100 + len * Math.sin(a)).toFixed(1)} ${(100 - len * Math.cos(a)).toFixed(1)}" stroke="${INK}" stroke-width="${w}" stroke-linecap="round"/>`;
+    const face = `<circle cx="100" cy="100" r="94" fill="#fff" stroke="${INK}" stroke-width="7"/>` + range(60).map(i => `<path d="M100 10v${i % 5 ? 4 : 8}" stroke="${INK}" stroke-width="${i % 5 ? 1.5 : 3}" transform="rotate(${i * 6} 100 100)"/>`).join('') + range(12).map(i => text(+(100 + 70 * Math.sin((i + 1) * Math.PI / 6)).toFixed(1), +(101 - 70 * Math.cos((i + 1) * Math.PI / 6)).toFixed(1), 22, i + 1)).join('') + hand(now / 720 * 2 * Math.PI, 40, 10) + hand(now % 60 / 60 * 2 * Math.PI, 60, 6);
+    const bus = (t, i, s) => `<g stroke="${INK}" stroke-width="4"><rect x="6" y="10" width="148" height="62" rx="12" fill="${COLORS[cols[i]]}"/><circle cx="40" cy="74" r="11" fill="#fff"/><circle cx="120" cy="74" r="11" fill="#fff"/><rect x="26" y="20" width="108" height="36" rx="7" fill="#fff"/></g>` + text(80, 39, 30, s);
+    if (L <= 4) {
+      const o = t => svg(160, 90, bus(t, list.indexOf(t), show(t)));
+      return choice({ ask: 'Look at the clock. Which bus leaves next?', corner: true, stage: svg(200, 200, face) }, o(next), list.filter(t => t !== next).map(o));
+    }
+    const goal = L === 5 ? next : pick(later), wait = goal - now;
+    const stage = svg(560, 200, face + list.map((t, i) => `<g transform="translate(${220 + (i % 2) * 170} ${i < 2 ? 4 : 104})">${bus(t, i, show(t))}</g>`).join(''));
+    return choice({ ask: `How many minutes until the ${cols[list.indexOf(goal)]} bus leaves?`, stage }, label(wait), nearby(wait, 3, step === 1 ? 1 : 5, 1).map(v => label(v)));
+  }
+  function stackedSheets(L) {
+    const n = by(L, [3, 3, 3, 4, 4, 4, 5]), layers = L >= 6 ? 3 : 2, c = COLORS[pick(COLOR_NAMES)], fill = by(L, [0.25, 0.33, 0.4, 0.3, 0.38, 0.25, 0.25]);
+    let sheets, right;
+    do { sheets = range(layers).map(() => range(n * n).map(() => Math.random() < fill ? 1 : 0)); right = range(n * n).map(i => sheets.some(s => s[i]) ? 1 : 0); }
+    while (sheets.some(s => s.join() === right.join() || !s.includes(1)) || !right.includes(0));
+    const u = 90 / n, draw = g => g.map((v, i) => `<rect x="${5 + (i % n) * u}" y="${5 + Math.floor(i / n) * u}" width="${u}" height="${u}" fill="${v ? c : '#fff'}" stroke="${INK}" stroke-width="2"/>`).join('');
+    const seen = new Set([right.join()]), wrong = [];
+    while (wrong.length < 3) { const x = right.slice(); range(L <= 2 ? 2 : 1).forEach(() => { const i = ri(0, n * n - 1); x[i] = x[i] ? 0 : 1; }); if (!seen.has(x.join())) { seen.add(x.join()); wrong.push(x); } }
+    const stage = svg(layers * 140 - 40, 100, sheets.map((s, i) => at(i * 140, 0, 100, draw(s)) + (i ? text(i * 140 - 20, 52, 40, '+') : '')).join(''));
+    return choice({ ask: 'Put the clear sheets on top of each other. What do you see?', corner: true, stage }, svg(100, 100, draw(right)), wrong.map(x => svg(100, 100, draw(x))));
+  }
+
   const SKILLS = [
     { id: 'spot', name: 'Spot', line: 'Sharp eyes, quick taps', color: '#FF7A4D', type: 'Hawk Eye', about: 'You notice what other people miss.' },
     { id: 'remember', name: 'Remember', line: 'Hold it in your head', color: '#B08CF5', type: 'Treasure Chest', about: 'What goes into your memory stays there.' },
@@ -616,6 +677,7 @@
     { id: 'fence', skill: 'spot', name: 'Through the Fence', pace: 3.5, how: 'Someone is hiding behind the fence. Tap who it is.', make: throughTheFence },
     { id: 'lost', skill: 'spot', name: 'Lost and Found', pace: 5, how: 'Compare the two shelves. Tap what the bottom one is missing.', make: lostAndFound },
     { id: 'tidy', skill: 'spot', name: 'Tidy Up', pace: 5, how: 'Read the job, then tap things to clear them off the board.', make: tidyUp },
+    { id: 'comet', skill: 'spot', name: 'Comet Catch', pace: 5, how: 'A comet hops from planet to planet. Tap the colored planet at the moment it lands there.', make: cometCatch },
     { id: 'echo', skill: 'remember', name: 'Echo Pads', pace: 6, how: 'Watch the pads light up, then tap them in the same order.', make: echoPads },
     { id: 'arrival', skill: 'remember', name: 'New Arrival', pace: 5.5, how: 'Remember the group. Then tap the mote who was not there.', make: newArrival },
     { id: 'lights', skill: 'remember', name: 'Night Lights', pace: 5, how: 'Some windows light up. When they go dark, tap the same ones.', make: nightLights },
@@ -623,6 +685,7 @@
     { id: 'path', skill: 'remember', name: 'Secret Path', pace: 6, how: 'Watch the stones light up, then cross on them in the same order.', make: secretPath },
     { id: 'swap', skill: 'remember', name: 'Seat Swap', pace: 6.5, how: 'Remember the seats. Then tap the two motes who changed places.', make: seatSwap },
     { id: 'pairs', skill: 'remember', name: 'Pair Up', pace: 10, how: 'Look at the cards before they turn over. Then flip them two at a time to find the pairs.', make: pairUp },
+    { id: 'locker', skill: 'remember', name: 'Locker Codes', pace: 6.5, how: 'Remember the code on each locker. Then pick the right one.', make: lockerCodes },
     { id: 'next', skill: 'reason', name: 'What’s Next?', pace: 4, how: 'Work out the pattern and tap what comes next.', make: whatsNext },
     { id: 'clues', skill: 'reason', name: 'Clue Club', pace: 5, how: 'Only one mote fits every clue. Tap it.', make: clueClub },
     { id: 'machine', skill: 'reason', name: 'Magic Machine', pace: 5.5, how: 'The machine always does the same thing. Tap what comes out last.', make: magicMachine },
@@ -630,6 +693,7 @@
     { id: 'garden', skill: 'reason', name: 'Square Garden', pace: 5.5, how: 'Every row and every column has one of each shape. Work out the marked plot.', make: squareGarden },
     { id: 'tags', skill: 'reason', name: 'Treasure Tags', pace: 7, how: 'Read what the boxes say, and check how many of them are true. Then find the star.', make: treasureTags },
     { id: 'lamps', skill: 'reason', name: 'Lamp Lighter', pace: 7, how: 'Tapping a lamp switches it and the lamps touching it. Get them all lit.', make: lampLighter },
+    { id: 'raft', skill: 'reason', name: 'Raft Crossing', pace: 7, how: 'Add up each crew. Tap the heaviest one that the raft can still hold.', make: raftCrossing },
     { id: 'gap', skill: 'count', name: 'Gap Math', pace: 4, how: 'Tap the number that makes the sum true.', make: gapMath },
     { id: 'bite', skill: 'count', name: 'Big Bite', pace: 4, how: 'Tap the biggest value. Read carefully, because later on it asks for the smallest.', make: bigBite },
     { id: 'stall', skill: 'count', name: 'Snack Stall', pace: 5.5, how: 'Add up the price tags and tap the answer.', make: snackStall },
@@ -637,13 +701,15 @@
     { id: 'hops', skill: 'count', name: 'Frog Hops', pace: 5, how: 'Follow the frog’s hops and tap the number where it lands.', make: frogHops },
     { id: 'detective', skill: 'count', name: 'Number Detective', pace: 5.5, how: 'Only one number fits every clue. Tap it.', make: numberDetective },
     { id: 'share', skill: 'count', name: 'Fair Share', pace: 8, how: 'Tap a snack to move it to the other plate. Make both totals equal.', make: fairShare },
+    { id: 'bus', skill: 'count', name: 'Bus Stop', pace: 6, how: 'Read the clock and the bus times. Work out which bus is next, or how long to wait.', make: busStop },
     { id: 'turned', skill: 'picture', name: 'Same But Turned', pace: 5, how: 'Find the same shape after a turn. Look out for mirror images.', make: sameButTurned },
     { id: 'fold', skill: 'picture', name: 'Fold and Poke', pace: 5, how: 'The paper is folded, then poked. Picture it opened out again.', make: foldAndPoke },
     { id: 'bird', skill: 'picture', name: 'Bird’s-Eye View', pace: 5.5, how: 'Picture the blocks from straight above and tap the matching view.', make: birdsEye },
     { id: 'robot', skill: 'picture', name: 'Robot Route', pace: 5.5, how: 'Follow the arrows in your head. Tap the square where the robot stops.', make: robotRoute },
     { id: 'lake', skill: 'picture', name: 'Mirror Lake', pace: 5, how: 'Picture the pattern upside down in the water. Tap its reflection.', make: mirrorLake },
     { id: 'skyline', skill: 'picture', name: 'Skyline', pace: 6, how: 'Read the tower heights on the map. Tap what you would see from the eye.', make: skyline },
-    { id: 'quilt', skill: 'picture', name: 'Quilt Turn', pace: 8, how: 'Each tap turns a patch. Make your quilt match the picture.', make: quiltTurn }
+    { id: 'quilt', skill: 'picture', name: 'Quilt Turn', pace: 8, how: 'Each tap turns a patch. Make your quilt match the picture.', make: quiltTurn },
+    { id: 'sheets', skill: 'picture', name: 'Stacked Sheets', pace: 6, how: 'Picture the clear sheets stacked together. Tap what you would see.', make: stackedSheets }
   ];
   /* The difficulty ranks: one bird for each level. */
   const RANKS = ['Egg', 'Hatchling', 'Fledgling', 'Flyer', 'Swift', 'Hawk', 'Phoenix'];
