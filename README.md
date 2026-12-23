@@ -24,11 +24,11 @@ After a minute or two the game is at <https://zideyou.github.io/Thunk/>.
 
 | Skill | Games |
 | --- | --- |
-| Spot | Stray Mote, Twin Hunt, Biggest Crowd, Fish Lane |
-| Remember | Echo Pads, New Arrival, Night Lights, Snack Orders |
-| Reason | What's Next?, Clue Club, Magic Machine, Finish Line |
-| Count | Gap Math, Big Bite, Snack Stall, Slice It |
-| Picture | Same But Turned, Fold and Poke, Bird's-Eye View, Robot Route |
+| Spot | Stray Mote, Twin Hunt, Biggest Crowd, Fish Lane, Through the Fence, Lost and Found |
+| Remember | Echo Pads, New Arrival, Night Lights, Snack Orders, Secret Path, Seat Swap |
+| Reason | What's Next?, Clue Club, Magic Machine, Finish Line, Square Garden, Treasure Tags |
+| Count | Gap Math, Big Bite, Snack Stall, Slice It, Frog Hops, Number Detective |
+| Picture | Same But Turned, Fold and Poke, Bird's-Eye View, Robot Route, Mirror Lake, Skyline |
 
 ## Difficulty
 

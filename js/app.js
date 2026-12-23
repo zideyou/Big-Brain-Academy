@@ -179,7 +179,7 @@
     }
     show(ask, stage, opts) {
       const d = this.dom; d.ask.textContent = ask; d.stage.innerHTML = stage || ''; d.opts.innerHTML = '';
-      d.opts.className = 'opts ' + (this.q.skin || '');
+      d.opts.className = 'opts ' + (this.q.skin || '') + (this.letters && this.q.corner ? ' beside-key' : '');
       opts.forEach((o, i) => {
         const b = el('button', 'opt', o); b.type = 'button'; b.setAttribute('aria-label', 'Answer ' + LETTERS[i]);
         if (this.letters) b.append(el('span', 'tagkey', LETTERS[i]));
@@ -195,7 +195,7 @@
       if (!q || !W || !H) return;
       const size = s => { const v = s && s.firstElementChild; return v && v.dataset.w ? [+v.dataset.w, +v.dataset.h] : null; };
       const st = size(d.stage), gap = Math.max(n > 12 ? 4 : 8, Math.min(W, H) * 0.022);
-      const o = size(d.opts.firstElementChild) || [100, 100], ar = o[0] / o[1];
+      const o = size(d.opts.firstElementChild) || [100, 100], ar = o[0] / o[1] * (this.letters && q.corner ? 1.3 : 1);
       const fit = (w0, h0) => {
         let best = [0, 1];
         for (let c = q.cols || 1; c <= (q.cols || n); c++) {
@@ -310,6 +310,8 @@
         : g.id === 'twins' ? A.svg(210, 100, [0, 1].map(i => A.at(i * 108, 0, 100, A.moteIn({ body: 'tall', color: 'purple', top: 'horns', mark: 'spots', eyes: 1 }))).join(''))
         : g.id === 'arrival' ? A.svg(210, 100, A.at(0, 0, 100, A.moteIn({ body: 'block', color: 'red', top: 'cap', mark: 'plain', eyes: 2 })) + A.text(158, 52, 90, '?'))
         : g.id === 'clues' ? A.svg(210, 100, A.at(0, 0, 100, A.moteIn({ body: 'cone', color: 'blue', top: 'leaf', mark: 'stripes', eyes: 3 })) + A.text(158, 52, 90, '✓', '#12866F'))
+        : g.id === 'path' ? A.svg(130, 100, [[20, 75], [50, 75], [50, 45], [80, 45], [80, 18], [110, 18]].map(([x, y], i) => `<circle cx="${x}" cy="${y}" r="12" fill="${i % 2 ? '#FFC21A' : '#FFE08A'}" stroke="${A.INK}" stroke-width="4"/>`).join(''))
+        : g.id === 'swap' ? A.svg(300, 100, A.at(0, 0, 100, A.moteIn({ body: 'round', color: 'red', top: 'horns', mark: 'plain', eyes: 1 })) + A.at(200, 0, 100, A.moteIn({ body: 'tall', color: 'green', top: 'cap', mark: 'plain', eyes: 2 })) + `<path d="M112 42H188m-14-13 14 13-14 13M188 68H112m14-13-14 13 14 13" fill="none" stroke="${A.INK}" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>`)
         : g.id === 'slice' ? A.svg(100, 100, A.pieIn(3, 4, '#FFC21A'))
         : q.stage;
     }
