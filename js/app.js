@@ -134,9 +134,9 @@
       Object.assign(this, { score: 0, right: 0, asked: 0, streak: 0, slips: 0, age: 0, start: 1, floor: 1 }, opts);
       this.level = this.top = this.start;
       this.el = el('section', 'panel'); this.el.style.setProperty('--team', this.color);
-      this.el.innerHTML = '<div class="phead"><b class="who"></b><span class="rankname"></span><span class="pips"></span><b class="pts">0</b></div><div class="worth" aria-hidden="true"><span><i></i></span><b></b></div><p class="ask" aria-live="polite"></p><div class="play"><div class="stage"></div><div class="opts"></div></div>';
+      this.el.innerHTML = '<div class="phead"><b class="who"></b><span class="rankname"></span><span class="pips"></span><b class="pts">0</b></div><div class="worth" aria-hidden="true"><span><i></i></span><b></b></div><p class="ask" aria-live="polite"></p><div class="play"><div class="stage"></div><div class="opts"></div></div><p class="hold" role="status"></p>';
       const q = s => this.el.querySelector(s);
-      this.dom = { ask: q('.ask'), play: q('.play'), stage: q('.stage'), opts: q('.opts'), pts: q('.pts'), pips: q('.pips'), rank: q('.rankname'), worth: q('.worth') };
+      this.dom = { ask: q('.ask'), play: q('.play'), stage: q('.stage'), opts: q('.opts'), pts: q('.pts'), pips: q('.pips'), rank: q('.rankname'), worth: q('.worth'), hold: q('.hold') };
       q('.who').textContent = this.name; this.pips();
       if (this.scale === 'team') this.price(); else this.dom.worth.remove();
     }
@@ -149,6 +149,19 @@
     /* Called on every frame of a round: the longer a question stays open, the less it is worth. */
     think(dt) {
       if (this.open) { this.age += dt; if (this.scale === 'team') this.price(); }
+    }
+    /* Teams playing together get their next questions at the same moment, so a team that is done waits here. */
+    advance() { if (this.rest) { this.resting = true; this.rest(); } else this.next(); }
+    hold(text) {
+      if (text === this.held) return;
+      this.held = text; this.el.classList.toggle('waiting', !!text); this.dom.hold.textContent = text;
+    }
+    /* The others are waiting: the last seconds take over the bonus bar, which is empty by then. */
+    hurry(left) {
+      const n = Math.ceil(left / 1000), near = n <= 5; this.dom.worth.classList.toggle('hurry', near); if (!near) return;
+      this.dom.worth.querySelector('i').style.transform = `scaleX(${Math.max(0, left / 5000)})`; this.dom.worth.lastChild.textContent = n + 's';
+      if (n !== this.secs && n > 0) sound('tick');
+      this.secs = n;
     }
     price() {
       this.dom.worth.querySelector('i').style.transform = `scaleX(${this.speed()})`;
@@ -169,7 +182,7 @@
       if (this.over) return;
       let q, tries = 0;
       do q = this.game.make(this.level); while (this.lastKey === q.opts.join() + q.stage && ++tries < 5);
-      this.lastKey = q.opts.join() + q.stage; this.q = q; this.taps = []; this.missed = 0; this.age = 0; this.cur = -1; this.open = false; if (this.scale === 'team') this.price();
+      this.lastKey = q.opts.join() + q.stage; this.q = q; this.taps = []; this.missed = 0; this.age = 0; this.late = 0; this.answered = this.resting = false; this.hold(''); this.dom.worth.classList.remove('hurry'); this.cur = -1; this.open = false; if (this.scale === 'team') this.price();
       if (q.intro) {
         this.show(q.intro.ask, q.intro.art, []);
         this.dom.stage.append(el('div', 'fuse')); this.dom.stage.lastChild.style.animationDuration = q.intro.ms + 'ms';
@@ -299,7 +312,7 @@
       sound('tap');
     }
     finish(ok, b) {
-      this.open = false; this.asked++; stop(this.job); stop(this.ticker);
+      this.open = false; this.answered = true; this.asked++; stop(this.job); stop(this.ticker);
       const kids = this.dom.opts.children;
       if (ok) {
         const pts = this.worth();
@@ -307,12 +320,12 @@
         this.q.answer.forEach(i => kids[i].classList.add('good'));
         const pop = el('span', 'pop', '+' + pts); this.el.append(pop); wait(800, () => pop.remove());
         if (this.streak % 3 === 0 && this.level < 7) { this.shift(1); sound('up'); } else sound('right');
-        this.job = wait(480, () => this.next());
+        this.job = wait(480, () => this.advance());
       } else {
-        this.streak = 0; b.classList.add('bad'); sound('wrong');
+        this.streak = 0; if (b) b.classList.add('bad'); sound('wrong');
         if (this.q.kind !== 'do' || this.q.misses === 0) this.q.answer.forEach((i, k) => { kids[i].classList.add('show'); if (this.q.kind === 'order') kids[i].dataset.n = (kids[i].dataset.n ? kids[i].dataset.n + ' ' : '') + (k + 1); });
         if (++this.slips >= 2 && this.level > this.floor) { this.shift(-1); this.slips = 0; }
-        this.job = wait(1400, () => this.next());
+        this.job = wait(1400, () => this.advance());
       }
       if (this.onScore) this.onScore();
     }
@@ -433,12 +446,22 @@
       else say.textContent = 'Time!';
       over.append(done); wait(first ? 2200 : 1300, () => o.done(panels, first));
     }
+    /* Once one team has answered, the others get this long to finish. Then it counts as a miss, so nobody waits for ever. */
+    const grace = Math.max(10000, o.game.pace * 3000);
+    const rest = () => { if (panels.every(p => p.resting)) panels.forEach(p => p.next()); };
+    function keepTogether(dt) {
+      const slow = panels.filter(p => !p.answered); if (slow.length === panels.length) return;
+      const text = slow.length ? 'Waiting for ' + (slow.length > 2 ? 'the others' : slow.map(p => p.name).join(' and ')) : '';
+      panels.forEach(p => { if (p.resting) p.hold(text); });
+      slow.forEach(p => { if (!p.open || !playing) return; p.late += dt; p.hurry(grace - p.late); if (p.late >= grace) p.finish(false); });
+    }
     function begin() {
       stayAwake(); playing = true;
       if (o.goal) panels.forEach(p => { p.onScore = () => { draw(); if (p.score >= o.goal) finish(p); }; });
+      if (panels.length > 1) panels.forEach(p => { p.rest = rest; });
       panels.forEach(p => p.next());
       t = every(dt => {
-        left = Math.max(0, left - dt); panels.forEach(p => p.think(dt)); draw();
+        left = Math.max(0, left - dt); panels.forEach(p => p.think(dt)); if (panels.length > 1) keepTogether(dt); draw();
         if (!left) finish();
       });
     }
@@ -540,7 +563,7 @@
       styles.innerHTML = '';
       styles.append(chooser('How to play', crowd ? [['turns', 'Take turns']] : [['together', 'All together'], ['turns', 'Take turns']], c.style, set('style')));
       note.textContent = c.style === 'turns' ? (onMonitor() ? 'One team plays at a time. They call out a letter and you tap it on your phone.' : 'One team plays at a time and has the whole board.')
-        : onMonitor() ? 'This one needs a keyboard, not a phone. Team 1 uses W A S D and Space, team 2 uses the arrow keys and Enter.' : 'Every team has its own side of the board and taps its own answers.';
+        : onMonitor() ? 'This one needs a keyboard, not a phone. Team 1 uses W A S D and Space, team 2 uses the arrow keys and Enter.' : 'Every team has its own side of the board. The next question comes when every team has answered.';
       const race = winBy(c) === 'goal'; ways.hidden = c.style === 'turns'; aim.hidden = !race; clock.hidden = race;
       rule.textContent = race ? 'The first team to the goal wins the round. The team with the most rounds wins the game.'
         : (c.style === 'turns' ? 'Every team gets the same time' : 'Every round lasts the same time') + ', and points add up over the whole game.';

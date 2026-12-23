@@ -117,6 +117,26 @@ const sizes = { board: [1920, 1080], laptop: [1280, 720], phone: [844, 390], tal
     await p.keyboard.press('Escape'); await p.click('text=Stop this game'); await p.click('text=Back'); await p.click('text=All together');
     if (!await goal.isVisible() || !await p.locator('.aim').isVisible()) bad.push('the goal should come back for teams together');
   };
+  /* teams together answer in step: the early ones wait, and a slow one runs out of time */
+  const step = async () => {
+    const p = await open(); await p.click('text=Touch smartboard'); await p.click('.m1'); await p.click('.seg:text-is("3")'); await p.click('.box > .big'); await p.click('.card'); await p.click('.ready .big');
+    const all = f => p.evaluate(f), allOpen = () => p.waitForFunction(() => Thunk.panels().every(x => x.open));
+    const tap = (i, ok) => p.evaluate(([i, ok]) => { const x = Thunk.panels()[i], a = x.q.answer[0]; x.tap(ok ? a : a ? 0 : 1); }, [i, ok]);
+    await allOpen(); await all(() => { window.was = Thunk.panels().map(x => x.q); });
+    await tap(0, true); await p.waitForTimeout(900);
+    if (await p.innerText('.hold >> nth=0') !== 'Waiting for Blue and Green') bad.push('an early team should wait: ' + await p.innerText('.hold >> nth=0'));
+    if (shots) await p.screenshot({ path: `${shots}/wait.png` });
+    await tap(1, false); await p.waitForTimeout(1800);
+    if (await all(() => Thunk.panels().some((x, i) => x.q !== was[i]))) bad.push('nobody should move on before every team has answered');
+    if (await p.innerText('.hold >> nth=1') !== 'Waiting for Green') bad.push('the message should name who is left');
+    await tap(2, true); await p.waitForFunction(() => Thunk.panels().every((x, i) => x.q !== was[i] && x.open), null, { timeout: 3000 });
+    if (await p.locator('.waiting').count()) bad.push('waiting should end with the next question');
+    /* two teams answer, the third does nothing */
+    await tap(0, true); await tap(1, true); await p.waitForSelector('.hurry', { timeout: 9000 }); if (shots) await p.screenshot({ path: `${shots}/hurry.png` });
+    await p.keyboard.press('Escape'); const late = await all(() => Thunk.panels()[2].late); await p.waitForTimeout(600); if (late !== await all(() => Thunk.panels()[2].late)) bad.push('the time left should stop while paused'); await p.click('text=Keep playing');
+    await p.waitForFunction(() => Thunk.panels()[2].asked === 2, null, { timeout: 9000 }); await allOpen();
+    if (!await all(() => Thunk.panels().every(x => x.asked === 2) && Thunk.panels()[2].right === 1)) bad.push('a team out of time should miss, and all should move on');
+  };
   /* on a monitor, 3 or more teams must take turns */
   const crowd = async () => {
     const p = await open(); await p.click('text="Monitor"'); await p.click('.m1'); await p.click('.seg:text-is("2")');
@@ -124,7 +144,7 @@ const sizes = { board: [1920, 1080], laptop: [1280, 720], phone: [844, 390], tal
     await p.click('.seg:text-is("4")');
     if (await p.locator('text=All together').count()) bad.push('four teams on a monitor should take turns');
   };
-  await Promise.all([...Object.entries(sizes).map(look), race('All together'), race('Take turns'), check(), crowd(), goal(), turns()]);
+  await Promise.all([...Object.entries(sizes).map(look), race('All together'), race('Take turns'), check(), crowd(), goal(), turns(), step()]);
   await b.close();
   if (bad.length) { console.error([...new Set(bad)].join('\n')); process.exit(1); }
   console.log('Everything passed');
