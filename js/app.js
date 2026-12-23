@@ -1,0 +1,449 @@
+/* Thunk! screens, question panels, scoring and input. */
+(function () {
+  'use strict';
+  const A = window.Art, { SKILLS, GAMES, LEVELS, pick, range } = window.Games;
+  const app = document.getElementById('app'), over = document.getElementById('over');
+  const TEAM = [
+    { name: 'Orange', color: '#FF7A4D' }, { name: 'Blue', color: '#6AA8FF' },
+    { name: 'Green', color: '#2CC5A5' }, { name: 'Purple', color: '#B08CF5' }
+  ];
+  const skillOf = g => SKILLS.find(s => s.id === g.skill);
+  const gamesOf = s => GAMES.filter(g => g.skill === s.id);
+
+  /* ---------- saved settings (only on this device) ---------- */
+  const KEY = 'thunk.v1';
+  let store = {};
+  try { store = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { /* storage may be blocked */ }
+  store = Object.assign({ sound: true, level: 1, best: {}, race: null, check: 0 }, store);
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) { /* fine */ } };
+
+  /* ---------- sound ---------- */
+  let ac;
+  function tone(freq, start, len, type, vol) {
+    const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + start;
+    o.type = type || 'sine'; o.frequency.setValueAtTime(freq, t);
+    g.gain.setValueAtTime(vol || 0.15, t); g.gain.exponentialRampToValueAtTime(0.001, t + len);
+    o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t + len);
+    return o;
+  }
+  const SOUNDS = {
+    tap: () => tone(420, 0, 0.06, 'triangle', 0.12),
+    right: () => { const o = tone(330, 0, 0.09, 'triangle', 0.4); o.frequency.exponentialRampToValueAtTime(130, ac.currentTime + 0.08); tone(880, 0.06, 0.16, 'sine', 0.12); },
+    wrong: () => { tone(170, 0, 0.22, 'square', 0.05); tone(140, 0.09, 0.22, 'square', 0.05); },
+    up: () => [523, 659, 784].forEach((f, i) => tone(f, i * 0.07, 0.16, 'triangle', 0.16)),
+    tick: () => tone(900, 0, 0.05, 'square', 0.04),
+    go: () => tone(700, 0, 0.35, 'triangle', 0.25),
+    end: () => [784, 659, 784, 1047].forEach((f, i) => tone(f, i * 0.12, 0.28, 'triangle', 0.18))
+  };
+  function sound(name, n) {
+    if (!store.sound) return;
+    try {
+      ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+      if (ac.state === 'suspended') ac.resume();
+      if (name === 'pad') tone([262, 330, 392, 523, 587, 659, 784, 880, 1047][n], 0, 0.3, 'triangle', 0.2); else SOUNDS[name]();
+    } catch (e) { /* no audio on this device */ }
+  }
+
+  /* ---------- one clock for everything, so Pause really pauses ---------- */
+  let jobs = [], paused = false, last = 0;
+  const wait = (ms, fn) => { const j = { left: ms, fn }; jobs.push(j); return j; };
+  const every = fn => { const j = { each: fn }; jobs.push(j); return j; };
+  const stop = j => { if (j) j.dead = true; };
+  function frame(t) {
+    const dt = Math.min(t - last, 1000); last = t;
+    if (!paused) for (const j of jobs.slice()) {
+      if (j.dead) continue;
+      if (j.each) j.each(dt); else if ((j.left -= dt) <= 0) { j.dead = true; j.fn(); }
+    }
+    jobs = jobs.filter(j => !j.dead);
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(t => { last = t; frame(t); });
+
+  /* ---------- small helpers ---------- */
+  function el(tag, cls, html) { const e = document.createElement(tag); if (cls) e.className = cls; if (html !== undefined) e.innerHTML = html; return e; }
+  function button(cls, html, fn) {
+    const b = el('button', cls, html); b.type = 'button';
+    b.addEventListener('click', () => { sound('tap'); fn(b); });
+    return b;
+  }
+  let panels = [], relayout = null, back = null;
+  function screen(name, onBack) {
+    jobs.forEach(stop); jobs = []; paused = false; panels = []; relayout = null; back = onBack || null;
+    over.innerHTML = ''; app.innerHTML = ''; app.className = 'screen ' + name; app.scrollTop = 0;
+    return app;
+  }
+  function topbar(title, onBack) {
+    const bar = el('header', 'bar');
+    if (onBack) bar.append(button('ghost', '← Back', onBack));
+    bar.append(el('h1', '', title));
+    bar.append(tools());
+    return bar;
+  }
+  function tools() {
+    const t = el('div', 'tools');
+    const s = button('ghost', '', () => { store.sound = !store.sound; save(); draw(); }), draw = () => { s.textContent = store.sound ? 'Sound on' : 'Sound off'; };
+    draw(); t.append(s);
+    const root = document.documentElement, ask = root.requestFullscreen || root.webkitRequestFullscreen;
+    if (ask) t.append(button('ghost', 'Full screen', () => {
+      if (document.fullscreenElement || document.webkitFullscreenElement) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+      else { const p = ask.call(root); if (p && p.catch) p.catch(() => {}); }
+    }));
+    return t;
+  }
+  function chooser(labelText, items, value, set, cls) {
+    const box = el('div', 'field ' + (cls || '')); box.append(el('p', 'label', labelText));
+    const r = el('div', 'segs'); r.setAttribute('role', 'group'); r.setAttribute('aria-label', labelText);
+    items.forEach(([v, name]) => {
+      const b = button('seg', name, () => { set(v); [...r.children].forEach(x => x.setAttribute('aria-pressed', x === b)); });
+      b.setAttribute('aria-pressed', v === value); r.append(b);
+    });
+    box.append(r); return box;
+  }
+  const levelItems = LEVELS.map((l, i) => [i + 1, l]);
+
+  /* ---------- a question panel: one team or player ---------- */
+  class Panel {
+    constructor(opts) {
+      Object.assign(this, { score: 0, right: 0, asked: 0, streak: 0, slips: 0, start: 1, floor: 1 }, opts);
+      this.level = this.top = this.start;
+      this.el = el('section', 'panel'); this.el.style.setProperty('--team', this.color);
+      this.el.innerHTML = '<div class="phead"><b class="who"></b><span class="pips"></span><b class="pts">0</b></div><p class="ask" aria-live="polite"></p><div class="play"><div class="stage"></div><div class="opts"></div></div>';
+      const q = s => this.el.querySelector(s);
+      this.dom = { ask: q('.ask'), play: q('.play'), stage: q('.stage'), opts: q('.opts'), pts: q('.pts'), pips: q('.pips') };
+      q('.who').textContent = this.name; this.pips();
+    }
+    pips() {
+      this.dom.pips.innerHTML = range(7).map(i => `<i class="${i < this.level ? 'on' : ''}"></i>`).join('');
+      this.dom.pips.setAttribute('aria-label', 'Level ' + this.level + ', ' + LEVELS[this.level - 1]);
+    }
+    next() {
+      if (this.over) return;
+      let q, tries = 0;
+      do q = this.game.make(this.level); while (this.lastKey === q.opts.join() + q.stage && ++tries < 5);
+      this.lastKey = q.opts.join() + q.stage; this.q = q; this.taps = []; this.cur = -1; this.open = false;
+      if (q.intro) {
+        this.show(q.intro.ask, q.intro.art, []);
+        this.dom.stage.append(el('div', 'fuse')); this.dom.stage.lastChild.style.animationDuration = q.intro.ms + 'ms';
+        this.job = wait(q.intro.ms, () => this.question());
+      } else if (q.flash) this.flash(); else this.question();
+    }
+    question() { this.show(this.q.ask, this.q.stage, this.q.opts); this.open = true; }
+    flash() {
+      const q = this.q; this.show(q.watch, null, q.opts); this.dom.opts.classList.add('watch');
+      const b = [...this.dom.opts.children];
+      const ready = () => { this.dom.opts.classList.remove('watch'); this.dom.ask.textContent = q.ask; this.open = true; };
+      if (!q.flash.order) {
+        this.job = wait(350, () => { q.answer.forEach(i => b[i].classList.add('lit')); this.job = wait(q.flash.ms, () => { b.forEach(x => x.classList.remove('lit')); ready(); }); });
+        return;
+      }
+      const step = i => {
+        if (i === q.answer.length) return ready();
+        const x = b[q.answer[i]]; x.classList.add('lit'); sound('pad', q.answer[i]);
+        this.job = wait(q.flash.ms * 0.7, () => { x.classList.remove('lit'); this.job = wait(q.flash.ms * 0.3, () => step(i + 1)); });
+      };
+      this.job = wait(400, () => step(0));
+    }
+    show(ask, stage, opts) {
+      const d = this.dom; d.ask.textContent = ask; d.stage.innerHTML = stage || ''; d.opts.innerHTML = '';
+      d.opts.className = 'opts ' + (this.q.skin || '');
+      opts.forEach((o, i) => {
+        const b = el('button', 'opt', o); b.type = 'button'; b.setAttribute('aria-label', 'Answer ' + (i + 1));
+        b.addEventListener('pointerdown', e => { if (e.button) return; e.preventDefault(); this.tap(i); });
+        b.addEventListener('click', e => { if (e.detail === 0) this.tap(i); });
+        d.opts.append(b);
+      });
+      this.layout();
+    }
+    /* Give the picture and the answers the largest size that fits this panel. */
+    layout() {
+      const d = this.dom, W = d.play.clientWidth, H = d.play.clientHeight, n = d.opts.children.length, q = this.q;
+      if (!q || !W || !H) return;
+      const size = s => { const v = s && s.firstElementChild; return v && v.dataset.w ? [+v.dataset.w, +v.dataset.h] : null; };
+      const st = size(d.stage), gap = Math.max(n > 12 ? 4 : 8, Math.min(W, H) * 0.022);
+      let stageH = 0;
+      if (st) {
+        const share = n ? (q.share || (n > 6 ? 0.32 : 0.42)) : 1;
+        const s = Math.min(W / st[0], H * share / st[1], n ? 3 : 4); stageH = st[1] * s;
+        d.stage.firstElementChild.style.cssText = `width:${st[0] * s}px;height:${stageH}px`;
+      }
+      if (!n) return;
+      const o = size(d.opts.firstElementChild) || [100, 100], ar = o[0] / o[1], room = H - (st ? stageH + gap * 2 : 0);
+      let best = [0, 1];
+      for (let c = q.cols || 1; c <= (q.cols || n); c++) {
+        const r = Math.ceil(n / c), w = Math.min((W - gap * (c - 1)) / c, (room - gap * (r - 1)) / r * ar);
+        if (w > best[0] + 0.5) best = [w, c];
+      }
+      const w = Math.floor(Math.min(best[0], 300 * Math.max(1, ar)));
+      d.opts.style.cssText = `grid-template-columns:repeat(${best[1]},${w}px);grid-auto-rows:${Math.floor(w / ar)}px;gap:${gap}px`;
+      this.cols = best[1];
+    }
+    tap(i) {
+      if (!this.open || paused || this.over) return;
+      const q = this.q, b = this.dom.opts.children[i];
+      if (q.kind === 'pick') return this.finish(i === q.answer[0], b);
+      if (q.kind === 'set') {
+        if (this.taps.includes(i)) return;
+        if (!q.answer.includes(i)) return this.finish(false, b);
+      } else {
+        if (q.answer[this.taps.length] !== i) return this.finish(false, b);
+        sound('pad', i); b.classList.remove('blip'); void b.offsetWidth; b.classList.add('blip');
+      }
+      this.taps.push(i); if (q.kind === 'set') { b.classList.add('held'); sound('tap'); }
+      if (this.taps.length === q.answer.length) this.finish(true, b);
+    }
+    finish(ok, b) {
+      this.open = false; this.asked++;
+      const kids = this.dom.opts.children;
+      if (ok) {
+        const step = this.scale === 'team' ? 1 + 0.15 * (this.level - this.start) : 0.5 + 0.5 * this.level;
+        const pts = Math.round(this.game.pace * 5 * step);
+        this.right++; this.streak++; this.slips = 0; this.score += pts; this.dom.pts.textContent = this.score;
+        this.q.answer.forEach(i => kids[i].classList.add('good'));
+        const pop = el('span', 'pop', '+' + pts); this.el.append(pop); wait(800, () => pop.remove());
+        if (this.streak % 3 === 0 && this.level < 7) { this.level++; this.top = Math.max(this.top, this.level); this.pips(); sound('up'); } else sound('right');
+        this.job = wait(480, () => this.next());
+      } else {
+        this.streak = 0; b.classList.add('bad'); sound('wrong');
+        this.q.answer.forEach((i, k) => { kids[i].classList.add('show'); if (this.q.kind === 'order') kids[i].dataset.n = (kids[i].dataset.n ? kids[i].dataset.n + ' ' : '') + (k + 1); });
+        if (++this.slips >= 2 && this.level > this.floor) { this.level--; this.slips = 0; this.pips(); }
+        this.job = wait(1400, () => this.next());
+      }
+      if (this.onScore) this.onScore();
+    }
+    move(dx, dy) {
+      const n = this.dom.opts.children.length; if (!n || !this.open) return;
+      const c = this.cols || 1;
+      if (this.cur < 0) this.cur = 0;
+      else { const x = this.cur % c + dx, y = Math.floor(this.cur / c) + dy, t = y * c + x; if (x >= 0 && x < c && y >= 0 && t < n) this.cur = t; }
+      [...this.dom.opts.children].forEach((k, i) => k.classList.toggle('cur', i === this.cur));
+    }
+    press() { if (this.cur >= 0) this.tap(this.cur); else this.move(0, 0); }
+    end() { this.over = true; this.open = false; stop(this.job); }
+  }
+
+  /* ---------- home ---------- */
+  function home() {
+    const s = screen('home');
+    const top = el('div', 'hometools'); top.append(tools()); s.append(top);
+    const hero = el('div', 'hero', `<div class="tok">${A.mascot}</div><div><h1 class="logo">Thunk!</h1><p>Quick thinking games for the whole class</p></div>`);
+    const nav = el('nav', 'modes');
+    const mode = (cls, name, line, fn) => nav.append(button('mode ' + cls, `<b>${name}</b><span>${line}</span>`, fn));
+    mode('m1', 'Team Race', '2 to 4 teams, together or in turns', raceSetup);
+    mode('m2', 'Brain Check', 'One game from each skill, then a score', checkSetup);
+    mode('m3', 'Practice', 'Pick any game and beat your best', () => practice());
+    s.append(hero, nav);
+  }
+
+  /* ---------- choosing a game: skill first, then game ---------- */
+  function picker(mount, o) {
+    let skill = o.skill || SKILLS[0];
+    const wrap = el('div', 'picker'), rail = el('div', 'rail'), cards = el('div', 'cards');
+    const draw = () => {
+      wrap.style.setProperty('--skill', skill.color);
+      [...rail.children].forEach((b, i) => b.setAttribute('aria-pressed', SKILLS[i] === skill));
+      cards.innerHTML = '';
+      gamesOf(skill).forEach(g => {
+        const best = o.best && store.best[g.id];
+        cards.append(button('card', `<span class="pic">${icon(g)}</span><b>${g.name}</b><small>${best ? 'Best ' + best : g.how}</small>`, () => o.choose(g, skill)));
+      });
+    };
+    SKILLS.forEach(k => { const b = button('skill', `<b>${k.name}</b><small>${k.line}</small>`, () => { skill = k; draw(); }); b.style.setProperty('--skill', k.color); rail.append(b); });
+    wrap.append(rail, cards); draw(); mount.append(wrap);
+  }
+  const icons = {};
+  function icon(g) {
+    if (!icons[g.id]) {
+      const q = g.make(3);
+      icons[g.id] = g.id === 'lights' ? A.svg(100, 100, range(9).map(i => `<rect x="${8 + i % 3 * 29}" y="${8 + Math.floor(i / 3) * 29}" width="25" height="25" rx="5" fill="${[1, 3, 8].includes(i) ? '#FFC21A' : '#16324F'}"/>`).join(''))
+        : g.id === 'robot' ? A.svg(100, 100, A.robotIn(0))
+        : g.id === 'wanted' ? A.svg(200, 100, A.at(0, 0, 100, A.moteIn({ body: 'round', color: 'blue', top: 'leaf', mark: 'plain', eyes: 2 })) + A.at(112, 14, 76, A.snackIn('apple')))
+        : g.id === 'echo' ? A.svg(210, 100, A.at(0, 0, 100, A.shapeIn('star', 'yellow')) + A.at(110, 0, 100, A.shapeIn('drop', 'blue')))
+        : g.id === 'bite' ? A.svg(200, 100, A.text(100, 52, 84, '7 > 4'))
+        : g.id === 'stray' ? A.svg(320, 100, [0, 1, 2].map(i => A.at(i * 108, 0, 100, A.moteIn({ body: i === 1 ? 'cone' : 'round', color: i === 1 ? 'yellow' : 'green', top: 'bare', mark: 'plain', eyes: 2 }))).join(''))
+        : g.id === 'twins' ? A.svg(210, 100, [0, 1].map(i => A.at(i * 108, 0, 100, A.moteIn({ body: 'tall', color: 'purple', top: 'horns', mark: 'spots', eyes: 1 }))).join(''))
+        : g.id === 'arrival' ? A.svg(210, 100, A.at(0, 0, 100, A.moteIn({ body: 'block', color: 'red', top: 'cap', mark: 'plain', eyes: 2 })) + A.text(158, 52, 90, '?'))
+        : g.id === 'clues' ? A.svg(210, 100, A.at(0, 0, 100, A.moteIn({ body: 'cone', color: 'blue', top: 'leaf', mark: 'stripes', eyes: 3 })) + A.text(158, 52, 90, '✓', '#12866F'))
+        : g.id === 'slice' ? A.svg(100, 100, A.pieIn(3, 4, '#FFC21A'))
+        : q.stage;
+    }
+    return icons[g.id];
+  }
+
+  /* ---------- a round: one or more panels against the clock ---------- */
+  function round(o) {
+    const s = screen('round', () => pause(o.quit)), skill = skillOf(o.game);
+    s.style.setProperty('--skill', skill.color);
+    const bar = el('header', 'bar slim');
+    const clock = el('div', 'clock', '<i></i><b></b>'), fill = clock.firstChild, num = clock.lastChild;
+    bar.append(button('ghost', 'Pause', () => pause(o.quit)), el('h1', '', o.game.name), clock);
+    const field = el('div', 'field-of-play n' + o.players.length); s.append(bar, field);
+    panels = o.players.map(p => { const x = new Panel(Object.assign({ game: o.game }, p)); field.append(x.el); return x; });
+    relayout = () => panels.forEach(p => p.layout());
+    let left = o.seconds * 1000, shown = -1;
+    const draw = () => { const n = Math.ceil(left / 1000); if (n !== shown) { shown = n; num.textContent = n; clock.classList.toggle('low', n <= 5); if (n <= 5 && n > 0) sound('tick'); } fill.style.transform = `scaleX(${left / o.seconds / 1000})`; };
+    const intro = el('div', 'sheet ready');
+    intro.innerHTML = `<div class="box"><p class="tag">${skill.name}</p><h2>${o.game.name}</h2><div class="pic">${icon(o.game)}</div><p>${o.game.how}</p></div>`;
+    if (o.lead) { const l = el('p', 'lead'); l.textContent = o.lead; intro.firstChild.prepend(l); }
+    num.textContent = o.seconds;
+    const go = button('big', 'Start', () => {
+      intro.innerHTML = '<div class="count"></div>'; const c = intro.firstChild; let n = 3;
+      const tick = () => { if (!n) { intro.remove(); sound('go'); begin(); return; } c.innerHTML = `<b>${n}</b>`; sound('tick'); n--; wait(700, tick); };
+      tick();
+    });
+    intro.firstChild.append(go); over.append(intro); go.focus();
+    function begin() {
+      panels.forEach(p => p.next());
+      const t = every(dt => {
+        left = Math.max(0, left - dt); draw();
+        if (left) return;
+        stop(t); panels.forEach(p => p.end()); sound('end');
+        const done = el('div', 'sheet', '<div class="count"><b>Time!</b></div>'); over.append(done);
+        wait(1300, () => o.done(panels));
+      });
+    }
+  }
+  function pause(quit) {
+    if (paused || over.querySelector('.ready')) { if (!paused) quit(); return; }
+    paused = true; document.body.classList.add('paused');
+    const sheet = el('div', 'sheet', '<div class="box"><h2>Paused</h2></div>'), close = () => { sheet.remove(); paused = false; document.body.classList.remove('paused'); back = () => pause(quit); };
+    const go = button('big', 'Keep playing', close);
+    sheet.firstChild.append(go, button('ghost dark', 'Stop this game', () => { document.body.classList.remove('paused'); quit(); }));
+    back = close; over.append(sheet); go.focus();
+  }
+
+  /* ---------- practice ---------- */
+  function practice(skill) {
+    const s = screen('pick', home); s.append(topbar('Practice', home));
+    s.append(chooser('Start at', levelItems, store.level, v => { store.level = v; save(); }, 'line'));
+    picker(s, { best: true, skill, choose: solo });
+  }
+  const MEDALS = [[1200, 'Platinum'], [800, 'Gold'], [500, 'Silver'], [250, 'Bronze']];
+  const medal = v => (MEDALS.find(m => v >= m[0]) || [0, 'Good start'])[1];
+  function solo(g) {
+    const out = () => practice(skillOf(g));
+    round({
+      game: g, seconds: 60, quit: out, players: [{ name: 'You', color: skillOf(g).color, start: store.level }],
+      done: ([p]) => {
+        const old = store.best[g.id] || 0, m = medal(p.score);
+        if (p.score > old) { store.best[g.id] = p.score; save(); }
+        const s = screen('result', out);
+        const box = el('div', 'box wide', `<p class="tag">${g.name}</p><div class="medal ${m.split(' ')[0].toLowerCase()}">${m}</div><p class="huge">${p.score}</p><p>${p.score > old && old ? 'New best! It was ' + old + '.' : old > p.score ? 'Your best is ' + old + '.' : 'That is your score to beat.'}</p><p>${p.right} right out of ${p.asked}. Highest level: ${LEVELS[p.top - 1]}.</p>`);
+        const r = el('div', 'row'); r.append(button('big', 'Play again', () => solo(g)), button('ghost dark', 'Choose another', out)); box.append(r); s.append(box); r.firstChild.focus();
+      }
+    });
+  }
+
+  /* ---------- brain check ---------- */
+  function checkSetup() {
+    const s = screen('setup', home); s.append(topbar('Brain Check', home));
+    const box = el('div', 'box wide', '<h2>Five skills, five games</h2><p>You get one surprise game from each skill, 45 seconds each. Three right in a row moves you up a level.</p>');
+    box.append(chooser('Start at', levelItems, store.level, v => { store.level = v; save(); }));
+    if (store.check) box.append(el('p', '', 'Best score on this device: ' + store.check));
+    box.append(button('big', 'Begin', () => { const list = SKILLS.map(k => pick(gamesOf(k))); check(list, []); })); s.append(box);
+  }
+  function check(list, got) {
+    const g = list[got.length];
+    if (!g) return report(list, got);
+    round({ game: g, seconds: 45, quit: checkSetup, lead: `Game ${got.length + 1} of 5`, players: [{ name: 'You', color: skillOf(g).color, start: store.level }], done: ([p]) => check(list, got.concat(p)) });
+  }
+  function report(list, got) {
+    const s = screen('result', home), total = got.reduce((n, p) => n + p.score, 0), max = Math.max(1, ...got.map(p => p.score));
+    const lead = SKILLS[got.findIndex(p => p.score === max)] || null, low = SKILLS[got.indexOf(got.slice().sort((a, b) => a.score - b.score)[0])];
+    const isBest = total > store.check; if (isBest) { store.check = total; save(); }
+    const box = el('div', 'box wide report');
+    box.innerHTML = `<div><p class="tag">Your brain today</p><h2>${lead ? lead.type : 'Warming up'}</h2><p>${lead ? lead.about : 'Try again and see what lights up.'}</p><p class="huge">${total}</p><p>${isBest ? 'Best score on this device!' : 'Best on this device: ' + store.check}</p></div>
+      <div class="bars">${SKILLS.map((k, i) => `<div><b>${k.name}</b><span><i style="width:${Math.max(2, got[i].score / max * 100)}%;background:${k.color}"></i></span><em>${got[i].score}</em></div>`).join('')}${lead ? `<p>To grow next: practise ${low.name}.</p>` : ''}</div>`;
+    const r = el('div', 'row'); r.append(button('big', 'Try again', checkSetup), button('ghost dark', 'Practise ' + low.name, () => practice(low)), button('ghost dark', 'Home', home)); box.append(r); s.append(box); r.firstChild.focus();
+  }
+
+  /* ---------- team race ---------- */
+  function raceSetup() {
+    const c = store.race = Object.assign({ teams: 2, style: 'together', rounds: 5, seconds: 45, names: TEAM.map(t => t.name), levels: [1, 1, 1, 1] }, store.race);
+    const s = screen('setup', home); s.append(topbar('Team Race', home));
+    const box = el('div', 'box wide'), teams = el('div', 'teams');
+    const draw = () => {
+      teams.innerHTML = '';
+      range(c.teams).forEach(i => {
+        const t = el('div', 'team'); t.style.setProperty('--team', TEAM[i].color);
+        const name = el('input'); name.value = c.names[i]; name.maxLength = 14; name.setAttribute('aria-label', 'Team ' + (i + 1) + ' name');
+        name.addEventListener('input', () => { c.names[i] = name.value.trim() || TEAM[i].name; save(); });
+        const lv = el('select'); lv.setAttribute('aria-label', 'Team ' + (i + 1) + ' level');
+        LEVELS.forEach((l, k) => { const op = el('option'); op.value = k + 1; op.textContent = l; lv.append(op); });
+        lv.value = c.levels[i]; lv.addEventListener('change', () => { c.levels[i] = +lv.value; save(); });
+        t.append(name, lv); teams.append(t);
+      });
+    };
+    const set = k => v => { c[k] = v; save(); if (k === 'teams') draw(); if (k === 'style') hint(); };
+    const note = el('p', 'note'), hint = () => { note.textContent = c.style === 'together' ? 'Best on a touch smartboard: every team has its own side. With a keyboard, team 1 uses W A S D and Space, team 2 uses the arrow keys and Enter.' : 'Best on a monitor, or with a phone casting: one team plays at a time and calls out answers while you tap.'; };
+    box.append(chooser('Teams', [[2, '2'], [3, '3'], [4, '4']], c.teams, set('teams')), teams,
+      chooser('How to play', [['together', 'All together'], ['turns', 'Take turns']], c.style, set('style')), note);
+    const two = el('div', 'pair'); two.append(chooser('Rounds', [[3, '3'], [5, '5'], [7, '7']], c.rounds, set('rounds')), chooser('Seconds each', [[30, '30'], [45, '45'], [60, '60'], [90, '90']], c.seconds, set('seconds')));
+    draw(); hint();
+    box.append(two, button('big', 'Choose the first game', () => racePick({ cfg: JSON.parse(JSON.stringify(c)), round: 1, totals: range(c.teams).map(() => 0) })));
+    s.append(box);
+  }
+  function board(m, gained) {
+    const max = Math.max(1, ...m.totals);
+    return `<div class="board">${m.totals.map((t, i) => `<div style="--team:${TEAM[i].color}"><b>${A.esc(m.cfg.names[i])}</b><span><i style="width:${Math.max(2, t / max * 100)}%"></i></span><em>${t}${gained ? `<small> +${gained[i]}</small>` : ''}</em></div>`).join('')}</div>`;
+  }
+  function racePick(m) {
+    const s = screen('pick', raceSetup); s.append(topbar(`Round ${m.round} of ${m.cfg.rounds}`, raceSetup));
+    const line = el('div', 'surprise');
+    let who = 'Pick a skill, then a game.';
+    if (m.round > 1) { const low = Math.min(...m.totals); who = m.cfg.names[m.totals.indexOf(low)] + ' picks the next game.'; }
+    const p = el('p'); p.textContent = who;
+    line.append(p, button('big small', 'Surprise us', () => race(m, pick(GAMES.filter(g => g !== m.game)))));
+    s.append(line); picker(s, { skill: m.skill, choose: (g, k) => { m.skill = k; race(m, g); } });
+  }
+  function race(m, g) {
+    m.game = g; const c = m.cfg;
+    const player = i => ({ name: c.names[i], color: TEAM[i].color, start: c.levels[i], floor: c.levels[i], scale: 'team' });
+    const quit = () => racePick(m);
+    const finish = got => { m.totals = m.totals.map((t, i) => t + got[i]); raceScore(m, got); };
+    if (c.style === 'together') return round({ game: g, seconds: c.seconds, quit, players: range(c.teams).map(player), done: ps => finish(ps.map(p => p.score)) });
+    const go = got => got.length === c.teams ? finish(got) : round({ game: g, seconds: c.seconds, quit, lead: c.names[got.length] + ', you’re up!', players: [player(got.length)], done: ([p]) => go(got.concat(p.score)) });
+    go([]);
+  }
+  function raceScore(m, got) {
+    const end = m.round >= m.cfg.rounds, s = screen('result' + (end ? ' final' : ''), home);
+    const best = Math.max(...m.totals), won = m.totals.map((t, i) => t === best ? m.cfg.names[i] : null).filter(Boolean);
+    const box = el('div', 'box wide');
+    box.innerHTML = `<p class="tag">${end ? 'Final score' : m.game.name}</p><h2></h2>${board(m, got)}`;
+    box.querySelector('h2').textContent = end ? (won.length > 1 ? 'It’s a tie: ' + won.join(' and ') : won[0] + ' wins!') : `After round ${m.round}`;
+    const r = el('div', 'row');
+    if (end) { box.prepend(el('div', 'tok', A.mascot)); r.append(button('big', 'Race again', raceSetup), button('ghost dark', 'Home', home)); sound('end'); }
+    else r.append(button('big', 'Next round', () => { m.round++; racePick(m); }), button('ghost dark', 'End the race here', () => { m.round = m.cfg.rounds; raceScore(m, got); }));
+    box.append(r); s.append(box); r.firstChild.focus();
+  }
+
+  /* ---------- keyboard ---------- */
+  const KEYS = [
+    { KeyW: [0, -1], KeyS: [0, 1], KeyA: [-1, 0], KeyD: [1, 0], Space: 'go' },
+    { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0], Enter: 'go' }
+  ];
+  function roam(dx, dy) {
+    const root = over.lastElementChild || app, all = [...root.querySelectorAll('button')].filter(b => b.offsetParent !== null);
+    const now = document.activeElement; if (!all.includes(now)) { if (all[0]) all[0].focus(); return; }
+    const mid = b => { const r = b.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }, a = mid(now);
+    let best = null, score = Infinity;
+    all.forEach(b => { const p = mid(b), along = (p[0] - a[0]) * dx + (p[1] - a[1]) * dy, off = Math.abs((p[0] - a[0]) * dy) + Math.abs((p[1] - a[1]) * dx); if (b !== now && along > 5 && along + off * 2 < score) { score = along + off * 2; best = b; } });
+    if (best) best.focus();
+  }
+  document.addEventListener('keydown', e => {
+    const tag = e.target.tagName;
+    if (e.key === 'Escape' && back) { back(); return; }
+    if (tag === 'INPUT' || tag === 'SELECT' || e.ctrlKey || e.metaKey || e.altKey) return;
+    const k = KEYS.findIndex(m => e.code in m); if (k < 0) return;
+    const a = KEYS[k][e.code];
+    if (panels.length && !over.firstChild) {
+      e.preventDefault(); const p = panels[panels.length === 1 ? 0 : k];
+      if (a === 'go') { if (!e.repeat) p.press(); } else p.move(a[0], a[1]);
+    } else if (a !== 'go') { e.preventDefault(); roam(a[0], a[1]); }
+  });
+  let rt; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => relayout && relayout(), 60); });
+  document.addEventListener('contextmenu', e => { if (e.target.closest && e.target.closest('.panel')) e.preventDefault(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden && panels.length && !over.firstChild && back) back(); });
+  window.Thunk = { panels: () => panels, home };
+  home();
+})();

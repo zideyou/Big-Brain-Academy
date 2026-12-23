@@ -1,0 +1,405 @@
+/* Thunk! question makers.
+   make(level) takes a level from 1 to 7 and returns one question:
+   { ask, stage?, opts:[svg], answer:[indexes], kind:'pick'|'set'|'order', cols?,
+     intro?:{ask, art, ms}, flash?:{ms, order} }
+   'pick'  tap the one answer       'set'  tap every answer, any order
+   'order' tap the answers in order */
+(function () {
+  'use strict';
+  const A = window.Art;
+  const { INK, COLORS, COLOR_NAMES, SHAPE_NAMES, MOTE, SNACK_NAMES, svg, at, text } = A;
+
+  const ri = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
+  const pick = a => a[ri(0, a.length - 1)];
+  const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = ri(0, i); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const sample = (a, n) => shuffle(a).slice(0, n);
+  const range = n => Array.from({ length: n }, (_, i) => i);
+  const by = (level, list) => list[level - 1];
+
+  /* Shuffle options whose first entry is right. */
+  function choice(q, right, wrongs) {
+    const all = shuffle([{ o: right, ok: 1 }].concat(wrongs.map(o => ({ o }))));
+    q.opts = all.map(x => x.o);
+    q.answer = [all.findIndex(x => x.ok)];
+    q.kind = 'pick';
+    return q;
+  }
+  const label = (s, size) => svg(160, 90, text(80, 47, size || (String(s).length > 6 ? 30 : String(s).length > 4 ? 40 : 50), s));
+  const say = (s, w, h, size) => svg(w || 400, h || 110, text((w || 400) / 2, (h || 110) / 2 + 2, size || 68, s));
+
+  /* Distinct wrong numbers near the right one. */
+  function nearby(v, n, step, min) {
+    step = step || 1; min = min === undefined ? 0 : min;
+    const out = new Set(), offs = shuffle([1, -1, 2, -2, 3, -3, 10, -10]);
+    for (const o of offs) { const x = +(v + o * step).toFixed(2); if (out.size < n && x >= min && x !== v) out.add(x); }
+    for (let k = 4; out.size < n; k++) out.add(+(v + k * step).toFixed(2));
+    return [...out];
+  }
+
+  const newMote = fix => Object.assign({
+    body: pick(MOTE.body), color: pick(MOTE.color), top: pick(MOTE.top), mark: pick(MOTE.mark), eyes: pick(MOTE.eyes)
+  }, fix);
+  const key = m => [m.body, m.color, m.top, m.mark, m.eyes].join();
+  function motes(n, fix, taken) {
+    const seen = new Set((taken || []).map(key)), out = [];
+    while (out.length < n) { const m = newMote(fix); if (!seen.has(key(m))) { seen.add(key(m)); out.push(m); } }
+    return out;
+  }
+  function changed(m, parts) {
+    const p = pick(parts);
+    return Object.assign({}, m, { [p]: pick(MOTE[p].filter(v => v !== m[p])) });
+  }
+
+  /* ---------- SPOT ---------- */
+  function strayMote(L) {
+    const n = by(L, [6, 9, 12, 16, 20, 25, 30]);
+    const base = newMote();
+    let odd;
+    if (L <= 2) odd = Object.assign(changed(base, ['color']), { body: pick(MOTE.body.filter(b => b !== base.body)) });
+    else odd = changed(base, by(L, [0, 0, ['color', 'body'], ['body', 'top'], ['top', 'mark'], ['mark', 'eyes'], ['eyes', 'mark']]));
+    return choice({ ask: 'Tap the one that is different' }, A.mote(odd), range(n - 1).map(() => A.mote(base)));
+  }
+  function twinHunt(L) {
+    const n = by(L, [4, 5, 6, 8, 9, 12, 12]);
+    const fix = {};
+    if (L >= 3) fix.color = pick(MOTE.color);
+    if (L >= 5) fix.body = pick(MOTE.body);
+    const list = motes(n - 1, fix);
+    const order = shuffle(list.concat([list[0]]));
+    return { ask: 'Tap the two that match', kind: 'set', opts: order.map(A.mote), answer: range(n).filter(i => order[i] === list[0]) };
+  }
+  function biggestCrowd(L) {
+    const k = by(L, [2, 3, 3, 4, 4, 4, 4]), top = by(L, [5, 5, 6, 6, 7, 8, 9]), gap = by(L, [3, 2, 2, 1, 1, 1, 1]);
+    const few = L >= 5 && Math.random() < 0.5;
+    const names = sample(SHAPE_NAMES, k), cols = sample(COLOR_NAMES, k);
+    const counts = names.map((_, i) => i === 0 ? (few ? top - gap - 2 : top) : few ? top - 2 + ri(0, 1) : ri(Math.max(1, top - gap - 2), top - gap));
+    const things = shuffle([].concat(...names.map((s, i) => range(counts[i]).map(() => A.shapeIn(s, L >= 5 ? pick(COLOR_NAMES) : cols[i])))));
+    const across = Math.ceil(Math.sqrt(things.length * 2.4)), down = Math.ceil(things.length / across);
+    const spots = shuffle(range(across * down)).slice(0, things.length);
+    const art = spots.map((s, i) => at((s % across) * 60 + ri(4, 12), Math.floor(s / across) * 60 + ri(4, 12), 46, things[i], L >= 4 ? ri(-25, 25) : 0)).join('');
+    const o = names.map((s, i) => A.shape(s, L >= 5 ? '#fff' : cols[i]));
+    return choice({ ask: few ? 'Which shape is there least of?' : 'Which shape is there most of?', stage: svg(across * 60, down * 60, art) }, o[0], o.slice(1));
+  }
+  const DIRS = [0, 90, 180, 270]; // right, down, left, up
+  const arrowOpt = d => A.shape('arrow', '#fff', d + 90);
+  function fishLane(L) {
+    const n = by(L, [3, 5, 7, 9, 12, 16, 20]), dirs = L <= 2 ? [0, 180] : DIRS;
+    const c = sample(COLOR_NAMES, 3), dir = pick(dirs), other = pick(dirs.filter(d => d !== dir));
+    const fish = [{ c: c[0], s: true, d: dir }];
+    while (fish.length < n) {
+      const i = fish.length;
+      const decoy = L >= 6 ? pick([{ c: c[0], s: false }, { c: c[1], s: true }, { c: c[2], s: true }]) : { c: L >= 4 ? pick(c) : c[1], s: false };
+      fish.push(Object.assign(decoy, { d: L >= 4 ? pick(dirs) : i % 3 ? other : dir }));
+    }
+    const across = n <= 7 ? n : Math.ceil(Math.sqrt(n * 2.6)), down = Math.ceil(n / across);
+    const art = shuffle(fish).map((f, i) => at((i % across) * 80 + 5, Math.floor(i / across) * 80 + 5, 70, A.fishIn(f.c, f.s), f.d)).join('');
+    const order = L <= 2 ? [180, 0] : [180, 270, 90, 0];
+    return { ask: `Which way does the ${L >= 6 ? 'striped ' + c[0] : 'striped'} fish swim?`, stage: svg(across * 80, down * 80, art), kind: 'pick', cols: order.length, opts: order.map(arrowOpt), answer: [order.indexOf(dir)] };
+  }
+
+  /* ---------- REMEMBER ---------- */
+  function echoPads(L) {
+    const n = by(L, [4, 4, 4, 6, 6, 9, 9]), len = by(L, [2, 3, 4, 4, 5, 5, 6]);
+    const s = sample(SHAPE_NAMES, n), seq = [];
+    while (seq.length < len) { const x = ri(0, n - 1); if (x !== seq[seq.length - 1]) seq.push(x); }
+    return { ask: 'Copy the pattern', watch: 'Watch the pads…', kind: 'order', cols: n === 9 ? 3 : n / 2, opts: s.map((x, i) => A.shape(x, COLOR_NAMES[i % 5])), answer: seq, flash: { ms: by(L, [650, 600, 560, 520, 480, 450, 400]), order: true } };
+  }
+  function newArrival(L) {
+    const n = by(L, [2, 3, 4, 5, 6, 7, 8]);
+    const old = motes(n), extra = motes(1, L >= 5 ? { color: old[0].color } : {}, old)[0];
+    const across = Math.ceil(n / (n > 4 ? 2 : 1));
+    const art = svg(across * 100, Math.ceil(n / across) * 100, old.map((m, i) => at((i % across) * 100, Math.floor(i / across) * 100, 96, A.moteIn(m))).join(''));
+    return choice({ ask: 'Who is new?', intro: { ask: 'Remember everyone here', art, ms: 1300 + n * 550 } }, A.mote(extra), sample(old, n - 1).map(A.mote));
+  }
+  function nightLights(L) {
+    const [c, r] = by(L, [[3, 3], [3, 3], [4, 3], [4, 4], [5, 4], [5, 5], [5, 5]]);
+    return { ask: 'Tap the windows that were lit', watch: 'Which windows are lit?', kind: 'set', cols: c, skin: 'window', opts: range(c * r).map(() => svg(100, 100, '')), answer: sample(range(c * r), by(L, [2, 3, 4, 5, 6, 7, 8])), flash: { ms: 1100 + L * 150 } };
+  }
+  function whoWanted(L) {
+    const n = by(L, [2, 2, 3, 3, 4, 4, 5]), who = motes(n), snacks = sample(SNACK_NAMES, n), i = ri(0, n - 1);
+    const art = svg(n * 150, 200, who.map((m, j) => at(j * 150 + 25, 0, 100, A.moteIn(m)) + at(j * 150 + 40, 115, 72, A.snackIn(snacks[j]))).join(''));
+    const need = Math.max(3, Math.min(n + 1, 6)), others = SNACK_NAMES.filter(s => s !== snacks[i]);
+    const wrong = snacks.filter(s => s !== snacks[i]).concat(shuffle(others.filter(s => !snacks.includes(s)))).slice(0, need - 1);
+    const o = s => svg(100, 100, A.snackIn(s));
+    return choice({ ask: 'What did this one want?', stage: A.mote(who[i]), intro: { ask: 'Remember who wants what', art, ms: 1500 + n * 900 } }, o(snacks[i]), wrong.map(o));
+  }
+
+  /* ---------- REASON ---------- */
+  const row = (cells, q) => svg((cells.length + 1) * 110, 110, cells.map((c, i) => at(i * 110 + 5, 5, 100, c)).join('') + at(cells.length * 110 + 5, 5, 100, `<rect x="6" y="6" width="88" height="88" rx="16" fill="none" stroke="${INK}" stroke-width="5" stroke-dasharray="11 9"/>${text(50, 53, 56, q || '?')}`));
+  function whatsNext(L) {
+    if (L === 1 || L === 2 || (L <= 4 && Math.random() < 0.5)) {
+      if (L === 4) {
+        const s = pick(['bolt', 'moon', 'drop', 'arrow']), c = pick(COLOR_NAMES), step = pick([45, 90, -90, -45]), a = pick(DIRS);
+        const g = r => at(0, 0, 100, A.shapeIn(s, c), r), r = a + 4 * step;
+        const turns = shuffle([45, 90, 135, 180, 225, 270, 315]).slice(0, 3);
+        return choice({ ask: 'What comes next?', stage: row(range(4).map(i => g(a + i * step))) }, svg(100, 100, g(r)), turns.map(t => svg(100, 100, g(r + t))));
+      }
+      const rule = pick(by(L, [['AB'], ['ABC', 'AAB', 'ABB'], ['AABB', 'ABAC', 'ABCB']]));
+      const names = sample(SHAPE_NAMES, 4), cols = sample(COLOR_NAMES, 4), sym = 'ABC', shown = by(L, [4, 5, 7]);
+      const o = i => A.shapeIn(names[i], cols[i]), get = i => sym.indexOf(rule[i % rule.length]);
+      const right = get(shown), wrong = range(4).filter(i => i !== right).slice(0, L === 1 ? 2 : 3);
+      const s = i => svg(100, 100, o(i));
+      return choice({ ask: 'What comes next?', stage: row(range(shown).map(i => o(get(i)))) }, s(right), wrong.map(s));
+    }
+    let a;
+    const kind = L <= 4 ? 'add' : L === 5 ? pick(['double', 'grow', 'down']) : L === 6 ? pick(['fib', 'square', 'triple']) : pick(['two', 'twist', 'fib']);
+    if (kind === 'add') { const s = ri(2, L === 3 ? 6 : 12), f = ri(1, 20); a = range(5).map(i => f + s * i); }
+    if (kind === 'double') { const f = ri(1, 6); a = range(5).map(i => f * 2 ** i); }
+    if (kind === 'grow') { a = [ri(1, 9)]; const s = ri(1, 3); for (let i = 0; i < 5; i++) a.push(a[i] + s + i); }
+    if (kind === 'down') { const s = ri(4, 12), f = ri(60, 99); a = range(5).map(i => f - s * i); }
+    if (kind === 'fib') { a = [ri(1, 5), ri(2, 7)]; for (let i = 0; i < 4; i++) a.push(a[i] + a[i + 1]); }
+    if (kind === 'square') { const f = ri(1, 5); a = range(5).map(i => (f + i) ** 2); }
+    if (kind === 'triple') { const f = ri(1, 4); a = range(5).map(i => f * 3 ** i); }
+    if (kind === 'two') { const f = ri(1, 9), g = ri(20, 40), s = ri(2, 5), t = ri(3, 6); a = range(7).map(i => i % 2 ? g - t * (i - 1) / 2 : f + s * i / 2); }
+    if (kind === 'twist') { a = [ri(2, 4)]; const p = ri(1, 3); for (let i = 0; i < 4; i++) a.push(a[i] * 2 + p); }
+    const right = a.pop();
+    return choice({ ask: 'What comes next?', stage: row(a.map(v => text(50, 53, String(v).length > 2 ? 42 : 56, v))) }, label(right), nearby(right, 3).map(v => label(v)));
+  }
+  const FACTS = [
+    ['color', v => `is ${v}`, v => `is not ${v}`],
+    ['mark', v => v === 'plain' ? 'has no pattern' : `has ${v}`, v => v === 'plain' ? 'has a pattern' : `has no ${v}`],
+    ['top', v => ({ bare: 'has nothing on its head', horns: 'has horns', leaf: 'has a leaf on top', cap: 'wears a cap' })[v], v => ({ bare: 'has something on its head', horns: 'has no horns', leaf: 'has no leaf', cap: 'has no cap' })[v]],
+    ['eyes', v => `has ${['', 'one eye', 'two eyes', 'three eyes'][v]}`, v => `does not have ${['', 'one eye', 'two eyes', 'three eyes'][v]}`]
+  ];
+  function clueClub(L) {
+    const n = by(L, [3, 4, 5, 6, 8, 9, 10]), want = by(L, [1, 2, 2, 2, 3, 3, 4]), nots = by(L, [0, 0, 1, 1, 1, 2, 3]);
+    for (;;) {
+      const all = motes(n), t = all[0], f = sample(FACTS, want);
+      const clues = f.map((x, i) => {
+        if (i < nots) { const v = pick(MOTE[x[0]].filter(z => z !== t[x[0]])); return { test: m => m[x[0]] !== v, say: x[2](v) }; }
+        return { test: m => m[x[0]] === t[x[0]], say: x[1](t[x[0]]) };
+      });
+      const left = c => all.filter(m => c.every(k => k.test(m))).length;
+      if (left(clues) !== 1 || clues.some(c => left(clues.filter(k => k !== c)) === 1)) continue;
+      const lines = shuffle(clues).map((c, i) => text(260, 32 + i * 50, 36, 'It ' + c.say)).join('');
+      return choice({ ask: 'Who fits every clue?', stage: svg(520, want * 50 + 14, lines) }, A.mote(t), all.slice(1).map(A.mote));
+    }
+  }
+  function magicMachine(L) {
+    const box = (x, y, inner) => at(x, y, 90, inner);
+    const arrow = (x, y) => `<path d="M${x} ${y}h52m-16-14 16 14-16 14" fill="none" stroke="${INK}" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>`;
+    const pairs = list => svg(list.length * 330 - 50, 100, list.map((p, i) => box(i * 330, 5, p[0]) + arrow(i * 330 + 108, 50) + box(i * 330 + 178, 5, p[1])).join(''));
+    const ask = 'The machine follows one rule. What comes out?', Q = text(50, 53, 64, '?');
+    if (L <= 2) {
+      const s = sample(SHAPE_NAMES, 3), c = sample(COLOR_NAMES, 4), type = L === 1 ? 'paint' : pick(['paint', 'shrink', 'pair']);
+      const small = (n, col) => at(28, 28, 44, A.shapeIn(n, col)), two = (n, col) => at(0, 26, 48, A.shapeIn(n, col)) + at(52, 26, 48, A.shapeIn(n, col));
+      const f = { paint: n => A.shapeIn(n, c[3]), shrink: small, pair: two }[type];
+      const o = x => svg(100, 100, x), S = s[2], C = c[2];
+      const right = f(S, C), pool = [A.shapeIn(S, C), small(S, C), two(S, C), A.shapeIn(S, c[3]), f(s[0], c[0])];
+      const wrong = shuffle([...new Set(pool)].filter(x => x !== right)).slice(0, 3);
+      return choice({ ask, stage: pairs([[A.shapeIn(s[0], c[0]), f(s[0], c[0])], [A.shapeIn(s[1], c[1]), f(s[1], c[1])], [A.shapeIn(S, C), Q]]) }, o(right), wrong.map(o));
+    }
+    const m = L === 3 ? 1 : L === 4 ? pick([2, 3, 5]) : ri(2, L === 5 ? 3 : 6), b = L === 3 ? pick([ri(2, 9), -ri(1, 3)]) : L === 4 ? 0 : L === 5 ? ri(1, 5) : pick([ri(1, 9), -ri(1, 4)]);
+    const fn = x => m * x + b, xs = sample(range(9).map(i => i + 4), 3), num = v => text(50, 53, String(v).length > 2 ? 46 : 60, v);
+    const right = fn(xs[2]);
+    return choice({ ask, stage: pairs([[num(xs[0]), num(fn(xs[0]))], [num(xs[1]), num(fn(xs[1]))], [num(xs[2]), Q]]) }, label(right), nearby(right, 3).map(v => label(v)));
+  }
+  function finishLine(L) {
+    const n = by(L, [3, 3, 4, 4, 5, 5, 6]), cols = sample(COLOR_NAMES, Math.min(n, 5));
+    const who = range(n).map(i => newMote({ color: cols[i % 5], body: MOTE.body[i % 4], top: MOTE.top[(i + (i > 4 ? 1 : 0)) % 4] })); // who[0] won
+    const flips = L >= 4;
+    let clues = shuffle(range(n - 1));
+    const across = n > 4 ? 2 : 1, down = Math.ceil((n - 1) / across);
+    const art = clues.map((c, i) => {
+      const flip = flips && Math.random() < 0.5, x = (i % across) * 430, y = Math.floor(i / across) * 92;
+      return at(x, y, 86, A.moteIn(who[flip ? c + 1 : c])) + text(x + 200, y + 48, 30, flip ? 'came after' : 'came before') + at(x + 314, y, 86, A.moteIn(who[flip ? c : c + 1]));
+    }).join('');
+    const place = L <= 2 ? 0 : L <= 4 ? pick([0, n - 1]) : ri(0, n - 1);
+    const word = place === n - 1 ? 'last' : ['first', 'second', 'third', 'fourth', 'fifth'][place];
+    return choice({ ask: `Who came ${word} in the race?`, share: 0.55, stage: svg(across * 430 - 30, down * 92, art) }, A.mote(who[place]), who.filter((_, i) => i !== place).map(A.mote));
+  }
+
+  /* ---------- COUNT ---------- */
+  function gapMath(L) {
+    let s, v, min = 0, step = 1;
+    const a = ri(2, 9), b = ri(2, 9);
+    if (L === 1) { if (Math.random() < 0.5) { v = a + b; s = `${a} + ${b} = ?`; } else { v = a; s = `${a + b} − ${b} = ?`; } }
+    if (L === 2) { const x = ri(11, 60), y = ri(5, 35); if (Math.random() < 0.5) { v = x + y; s = `${x} + ${y} = ?`; } else { v = y; s = `${x} + ? = ${x + y}`; } }
+    if (L === 3) { if (Math.random() < 0.6) { v = a * b; s = `${a} × ${b} = ?`; } else { v = b; s = `${a} × ? = ${a * b}`; } }
+    if (L === 4) { const x = ri(11, 25); if (Math.random() < 0.5) { v = x * a; s = `${x} × ${a} = ?`; } else { v = x; s = `${x * a} ÷ ${a} = ?`; } }
+    if (L === 5) { const c = ri(2, 12); if (Math.random() < 0.5) { v = c + a * b; s = `${c} + ${a} × ${b} = ?`; } else { v = (a + c) * b; s = `(${a} + ${c}) × ${b} = ?`; } }
+    if (L === 6) { min = -999; if (Math.random() < 0.5) { const x = ri(3, 15), y = x + ri(2, 12); v = x - y; s = `${x} − ${y} = ?`; } else { v = -a * b; s = `−${a} × ${b} = ?`; } }
+    if (L === 7) { min = -999; const x = ri(2, 12), c = ri(1, 15); if (Math.random() < 0.5) { v = x; s = `${a}x + ${c} = ${a * x + c}`; } else { v = x; s = `${a}x − ${c} = ${a * x - c}`; } }
+    const show = x => String(x).replace('-', '−');
+    return choice({ ask: L === 7 ? 'What is x?' : 'Which number is missing?', stage: say(s, 480) }, label(show(v)), nearby(v, 3, step, min).map(x => label(show(x))));
+  }
+  function bigBite(L) {
+    const n = by(L, [2, 3, 3, 4, 4, 4, 4]);
+    const frac = () => { const d = pick([2, 3, 4, 5, 6, 8, 10]), t = ri(1, d - 1); return [`${t}/${d}`, t / d]; };
+    const make = {
+      1: () => { const a = ri(1, 9), b = ri(1, 9); return pick([[`${a} + ${b}`, a + b], [`${a + b}`, a + b]]); },
+      2: () => { const a = ri(5, 30), b = ri(5, 30); return pick([[`${a} + ${b}`, a + b], [`${a + b}`, a + b]]); },
+      3: () => { const a = ri(2, 9), b = ri(2, 9), c = ri(10, 40), d = ri(5, 30); return pick([[`${a} × ${b}`, a * b], [`${c} + ${d}`, c + d]]); },
+      4: () => { const a = ri(3, 12), b = ri(3, 9), c = ri(50, 99), d = ri(5, 45); return pick([[`${a} × ${b}`, a * b], [`${c} − ${d}`, c - d]]); },
+      5: () => { const w = ri(1, 3), d = pick([ri(1, 9) / 10, ri(1, 99) / 100]); return [`${+(w + d).toFixed(2)}`, w + d]; },
+      6: frac,
+      7: () => { const p = ri(2, 19) * 5; return pick([frac(), [`${p}%`, p / 100], [`${(p / 100).toFixed(2)}`, p / 100]]); }
+    }[L];
+    const list = [];
+    for (let guard = 0; list.length < n; guard++) {
+      const x = make();
+      if (list.every(y => Math.abs(y[1] - x[1]) > 0.015 && (L > 4 || Math.abs(y[1] - x[1]) <= 12 || guard > 200))) list.push(x);
+    }
+    const least = L >= 3 && Math.random() < 0.4;
+    list.sort((a, b) => least ? a[1] - b[1] : b[1] - a[1]);
+    const o = x => label(x[0]);
+    return choice({ ask: least ? 'Tap the smallest' : 'Tap the biggest' }, o(list[0]), list.slice(1).map(o));
+  }
+  function snackStall(L) {
+    const money = v => '$' + (v % 1 ? v.toFixed(2) : v), names = sample(SNACK_NAMES, 3);
+    const n = by(L, [2, 2, 3, 2, 2, 3, 1]), max = by(L, [9, 20, 15, 9, 9, 6, 20]);
+    const price = range(n).map(() => L === 6 ? ri(2, max * 4) / 4 : L === 7 ? ri(2, max) * 10 : ri(2, max));
+    const qty = range(n).map(() => L === 4 || L === 5 ? ri(1, 4) : 1);
+    let total = price.reduce((s, p, i) => s + p * qty[i], 0), ask = 'How much altogether?', step = L === 6 ? 0.25 : 1;
+    if (L === 5) { const pay = total <= 50 ? pick([50, 100].filter(x => x > total)) : 100; ask = `You pay $${pay}. How much change?`; total = pay - total; }
+    if (L === 7) { const off = pick([10, 20, 25, 30, 40, 50, 75]); ask = `${off}% off! What is the new price?`; total = +(total * (100 - off) / 100).toFixed(2); step = total % 1 ? 0.5 : 1; }
+    const art = range(n).map(i => at(i * 190 + 45, 0, 100, A.snackIn(names[i])) + `<rect x="${i * 190 + 12}" y="112" width="166" height="54" rx="12" fill="#FFF4D9" stroke="${INK}" stroke-width="4"/>` + text(i * 190 + 95, 141, 36, (qty[i] > 1 ? qty[i] + ' × ' : '') + money(price[i]))).join('');
+    return choice({ ask, stage: svg(n * 190, 170, art) }, label(money(total)), nearby(total, 3, step, step).map(v => label(money(v))));
+  }
+  function sliceIt(L) {
+    const fr = [[1, 2], [1, 3], [2, 3], [1, 4], [3, 4], [1, 5], [2, 5], [3, 5], [4, 5], [1, 6], [5, 6], [1, 8], [3, 8], [5, 8], [7, 8], [3, 10], [7, 10], [9, 10]];
+    const val = f => f[0] / f[1];
+    let pool = fr.filter(f => f[1] <= by(L, [4, 6, 8, 8, 10, 10, 8])), t = pick(pool), tag = `${t[0]}/${t[1]}`, draw = t;
+    if (L === 4) { const k = pick([2, 3]); t = pick(pool.filter(f => f[1] <= 4)); draw = t; tag = `${t[0] * k}/${t[1] * k}`; }
+    if (L === 5 || L === 6) { t = pick(pool.filter(f => (val(f) * 100) % 1 === 0)); draw = t; tag = L === 5 ? `${Math.round(val(t) * 100)}%` : String(val(t)); }
+    if (L === 7) { const s = pick([['1/2 + 1/4', [3, 4]], ['1/2 + 1/8', [5, 8]], ['1/4 + 1/8', [3, 8]], ['1 − 3/8', [5, 8]], ['1/2 + 3/8', [7, 8]], ['1/3 + 1/2', [5, 6]], ['1/2 − 1/3', [1, 6]], ['3/4 − 1/8', [5, 8]], ['1 − 1/8', [7, 8]]]); tag = s[0]; draw = t = s[1]; }
+    const seen = [val(t)], wrong = [];
+    for (const f of shuffle(pool).sort((a, b) => L >= 3 ? Math.abs(val(a) - val(t)) - Math.abs(val(b) - val(t)) : 0)) if (wrong.length < (L === 1 ? 2 : 3) && !seen.some(v => Math.abs(v - val(f)) < 1e-6)) { wrong.push(f); seen.push(val(f)); }
+    const c = COLORS[pick(COLOR_NAMES)], o = f => svg(100, 100, A.pieIn(f[0], f[1], c));
+    return choice({ ask: 'Which picture shows this much?', stage: say(tag) }, o(draw), wrong.map(o));
+  }
+
+  /* ---------- PICTURE ---------- */
+  const norm = cells => { const r = Math.min(...cells.map(c => c[0])), k = Math.min(...cells.map(c => c[1])); return cells.map(c => [c[0] - r, c[1] - k]).sort((a, b) => a[0] - b[0] || a[1] - b[1]); };
+  const turn = cells => norm(cells.map(([r, c]) => [c, -r]));
+  const flip = cells => norm(cells.map(([r, c]) => [r, -c]));
+  const canon = cells => { let best = null; for (let i = 0, p = norm(cells); i < 4; i++, p = turn(p)) { const s = JSON.stringify(p); if (!best || s < best) best = s; } return best; };
+  function poly(n) {
+    const cells = [[0, 0]];
+    while (cells.length < n) {
+      const [r, c] = pick(cells), [dr, dc] = pick([[0, 1], [1, 0], [0, -1], [-1, 0]]), x = [r + dr, c + dc];
+      if (!cells.some(k => k[0] === x[0] && k[1] === x[1])) cells.push(x);
+      if (cells.length === n) { const p = norm(cells); if (p.some(k => k[0] > 3 || k[1] > 3)) cells.length = 1; }
+    }
+    return norm(cells);
+  }
+  function polyArt(cells, color, rot) {
+    const h = Math.max(...cells.map(c => c[0])) + 1, w = Math.max(...cells.map(c => c[1])) + 1, u = rot % 90 ? 16 : 22;
+    const body = cells.map(([r, c]) => `<rect x="${50 + (c - w / 2) * u}" y="${50 + (r - h / 2) * u}" width="${u}" height="${u}" fill="${COLORS[color]}" stroke="${INK}" stroke-width="3"/>`).join('');
+    return svg(100, 100, `<g transform="rotate(${rot || 0} 50 50)">${body}</g>`);
+  }
+  function sameButTurned(L) {
+    const n = by(L, [4, 4, 5, 5, 6, 6, 7]), k = by(L, [3, 4, 4, 4, 4, 4, 5]), color = pick(COLOR_NAMES);
+    let t; do t = poly(n); while (canon(t) === canon(flip(t)));
+    const seen = [canon(t)], wrong = [];
+    if (L >= 4) { wrong.push(flip(t)); seen.push(canon(flip(t))); }
+    while (wrong.length < k - 1) { const p = poly(n); if (!seen.includes(canon(p))) { seen.push(canon(p)); wrong.push(p); } }
+    const spin = c => polyArt(c, color, pick(L >= 5 ? [45, 135, 225, 315] : [90, 180, 270]));
+    return choice({ ask: 'Which one is this shape, just turned?', stage: polyArt(t, color, 0) }, spin(t), wrong.map(spin));
+  }
+  const N = 4, paper = (holes, o) => {
+    o = o || {};
+    const w = o.w || N, h = o.h || N, u = 24, ghost = o.w ? `<rect x="2" y="2" width="${N * u}" height="${N * u}" fill="none" stroke="${INK}" stroke-width="2" stroke-dasharray="6 6"/>` : '';
+    return ghost + `<rect x="2" y="2" width="${w * u}" height="${h * u}" fill="${o.w ? '#FFC21A' : '#FFE08A'}" stroke="${INK}" stroke-width="4"/>` + holes.map(([r, c]) => `<circle cx="${2 + (c + .5) * u}" cy="${2 + (r + .5) * u}" r="7.5" fill="${INK}"/>`).join('');
+  };
+  function foldAndPoke(L) {
+    const twice = L >= 5, side = twice ? null : L === 1 ? 'v' : pick(['v', 'h']), num = by(L, [1, 1, 2, 3, 1, 2, 3]);
+    const w = twice || side === 'v' ? 2 : 4, h = twice || side === 'h' ? 2 : 4;
+    const spots = sample([].concat(...range(h).map(r => range(w).map(c => [r, c]))), num);
+    const open = (sp, mirror) => { let o = sp.slice(); if (w === 2) o = o.concat(o.map(([r, c]) => [r, mirror ? 3 - c : c + 2])); if (h === 2) o = o.concat(o.map(([r, c]) => [mirror ? 3 - r : r + 2, c])); return o; };
+    const k = o => o.map(x => x.join('')).sort().join(), right = open(spots, true), seen = new Set([k(right)]), wrong = [];
+    const add = o => { if (!seen.has(k(o)) && wrong.length < 3) { seen.add(k(o)); wrong.push(o); } };
+    add(open(spots, false));
+    if (L <= 2) add(spots);
+    while (wrong.length < 3) add(open(sample([].concat(...range(h).map(r => range(w).map(c => [r, c]))), num), Math.random() < 0.6));
+    const line = (w === 2 ? '<path d="M50 -4V104" ' : '') + (w === 2 ? `stroke="${INK}" stroke-width="3" stroke-dasharray="7 6"/>` : '') + (h === 2 ? `<path d="M-4 50H104" stroke="${INK}" stroke-width="3" stroke-dasharray="7 6"/>` : '');
+    const arrow = `<path d="M130 50h44m-14-12 14 12-14 12" fill="none" stroke="${INK}" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>`;
+    const stage = svg(312, 108, `<g transform="translate(6 4)">${paper([])}${line}${arrow}<g transform="translate(200 0)">${paper(spots, { w, h })}</g></g>`);
+    const o = x => svg(100, 100, paper(x));
+    return choice({ ask: 'Fold it, poke it, open it. How does it look?', stage }, o(right), wrong.map(o));
+  }
+  const PALE = ['#E5483D', '#FFC21A', '#2FA866', '#3B86F0', '#9259DB'];
+  function birdsEye(L) {
+    const n = by(L, [2, 2, 3, 3, 3, 3, 3]), tall = by(L, [1, 2, 2, 2, 3, 3, 4]), k = by(L, [3, 4, 3, 4, 4, 5, 5]);
+    const hs = range(n).map(() => []), cs = range(n).map(() => range(n).map(() => ri(0, k - 1)));
+    for (let r = n - 1; r >= 0; r--) for (let c = n - 1; c >= 0; c--) {
+      const lo = Math.max(1, r < n - 1 ? hs[r + 1][c] : 1, c < n - 1 ? hs[r][c + 1] : 1, r < n - 1 && c < n - 1 ? hs[r + 1][c + 1] : 1);
+      hs[r][c] = Math.min(tall, lo + (Math.random() < 0.55 ? ri(0, 2) : 0));
+    }
+    const X = (r, c) => (c - r) * 30, Y = (r, c, z) => (r + c) * 16 - z * 28;
+    const pt = (r, c, z) => `${X(r, c)} ${Y(r, c, z)}`;
+    let art = '';
+    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) for (let z = 0; z < hs[r][c]; z++) {
+      const last = z === hs[r][c] - 1, S = `stroke="${INK}" stroke-width="2.5" stroke-linejoin="round"`;
+      art += `<path d="M${pt(r + 1, c, z)}L${pt(r + 1, c + 1, z)}L${pt(r + 1, c + 1, z + 1)}L${pt(r + 1, c, z + 1)}Z" fill="#D8DEE9" ${S}/><path d="M${pt(r, c + 1, z)}L${pt(r + 1, c + 1, z)}L${pt(r + 1, c + 1, z + 1)}L${pt(r, c + 1, z + 1)}Z" fill="#AEB8CA" ${S}/>`;
+      if (last) art += `<path d="M${pt(r, c, z + 1)}L${pt(r + 1, c, z + 1)}L${pt(r + 1, c + 1, z + 1)}L${pt(r, c + 1, z + 1)}Z" fill="${PALE[cs[r][c]]}" ${S}/>`;
+    }
+    const W = n * 60 + 8, H = n * 32 + tall * 28 + 8;
+    const stage = svg(W, H, `<g transform="translate(${W / 2} ${tall * 28 + 4})">${art}</g>`);
+    const flat = g => { const u = 66 / n; return svg(100, 100, `<g transform="translate(50 3.5) rotate(45)" stroke="${INK}" stroke-width="2.5">${g.map((row2, r) => row2.map((v, c) => `<rect x="${c * u}" y="${r * u}" width="${u}" height="${u}" fill="${PALE[v]}"/>`).join('')).join('')}</g>`); };
+    const seen = new Set([JSON.stringify(cs)]), wrong = [];
+    for (let guard = 0; wrong.length < 3; guard++) {
+      const g = cs.map(x => x.slice());
+      const a = [ri(0, n - 1), ri(0, n - 1)], b = [ri(0, n - 1), ri(0, n - 1)];
+      if (guard < 60) { const t = g[a[0]][a[1]]; g[a[0]][a[1]] = g[b[0]][b[1]]; g[b[0]][b[1]] = t; } else g[a[0]][a[1]] = ri(0, k - 1);
+      const s = JSON.stringify(g); if (!seen.has(s)) { seen.add(s); wrong.push(g); }
+    }
+    return choice({ ask: 'What does a bird see from above?', share: 0.5, stage }, flat(cs), wrong.map(flat));
+  }
+  function robotRoute(L) {
+    const n = by(L, [3, 3, 4, 4, 4, 5, 5]), len = by(L, [2, 3, 4, 5, 4, 5, 7]), rel = L >= 5;
+    const D = [[-1, 0], [0, 1], [1, 0], [0, -1]];
+    for (;;) {
+      const start = [ri(0, n - 1), ri(0, n - 1)], face = rel ? ri(0, 3) : 0, steps = [];
+      let p = start.slice(), f = face, ok = true, moved = 0;
+      for (let i = 0; i < len && ok; i++) {
+        if (rel && (i === 1 || (Math.random() < 0.4 && steps[i - 1] === 'F'))) { const t = pick(['L', 'R']); steps.push(t); f = (f + (t === 'L' ? 3 : 1)) % 4; continue; }
+        const d = rel ? f : ri(0, 3); p = [p[0] + D[d][0], p[1] + D[d][1]]; moved++;
+        ok = p.every(v => v >= 0 && v < n); steps.push(rel ? 'F' : d);
+      }
+      if (!ok || moved < 2 || (p[0] === start[0] && p[1] === start[1]) || (rel && steps[len - 1] !== 'F')) continue;
+      const card = s => {
+        const bend = (m) => `<g transform="${m ? 'translate(100 0) scale(-1 1)' : ''}" fill="none" stroke="${INK}" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"><path d="M30 82V48Q30 34 44 34H76M58 16 76 34 58 52"/></g>`;
+        return `<rect x="2" y="2" width="96" height="96" rx="18" fill="#FFF4D9" stroke="${INK}" stroke-width="4"/>` + (s === 'L' ? bend(true) : s === 'R' ? bend(false) : at(14, 14, 72, A.shapeIn('arrow', '#19B394'), s === 'F' ? 0 : s * 90));
+      };
+      return {
+        ask: rel ? 'Bent arrows turn the robot on the spot. Where does it stop?' : 'Follow the arrows. Where does the robot stop?', share: 0.24, kind: 'pick', cols: n, skin: 'floor',
+        stage: svg(steps.length * 108, 100, steps.map((s, i) => at(i * 108 + 4, 0, 100, card(s))).join('')),
+        opts: range(n * n).map(i => svg(100, 100, i === start[0] * n + start[1] ? A.robotIn(face * 90) : '')), answer: [p[0] * n + p[1]]
+      };
+    }
+  }
+
+  const SKILLS = [
+    { id: 'spot', name: 'Spot', line: 'Sharp eyes, quick taps', color: '#FF7A4D', type: 'Hawk Eye', about: 'You notice what other people miss.' },
+    { id: 'remember', name: 'Remember', line: 'Hold it in your head', color: '#B08CF5', type: 'Treasure Chest', about: 'What goes into your memory stays there.' },
+    { id: 'reason', name: 'Reason', line: 'Follow the clues', color: '#2CC5A5', type: 'Clue Solver', about: 'You find the rule behind the puzzle.' },
+    { id: 'count', name: 'Count', line: 'Numbers at speed', color: '#FFC21A', type: 'Number Engine', about: 'Numbers line up when you call them.' },
+    { id: 'picture', name: 'Picture', line: 'Turn it in your mind', color: '#6AA8FF', type: 'Master Builder', about: 'You can turn whole shapes in your mind.' }
+  ];
+  /* pace = about how many seconds one answer takes, used to keep scores fair between games. */
+  const GAMES = [
+    { id: 'stray', skill: 'spot', name: 'Stray Mote', pace: 2.5, how: 'Every mote is the same except one. Tap it.', make: strayMote },
+    { id: 'twins', skill: 'spot', name: 'Twin Hunt', pace: 4, how: 'Two motes look exactly alike. Tap both.', make: twinHunt },
+    { id: 'crowd', skill: 'spot', name: 'Biggest Crowd', pace: 3.5, how: 'Tap the shape that appears most. Read carefully, because later on it asks for the least.', make: biggestCrowd },
+    { id: 'fish', skill: 'spot', name: 'Fish Lane', pace: 2.5, how: 'Find the striped fish and tap the way it swims.', make: fishLane },
+    { id: 'echo', skill: 'remember', name: 'Echo Pads', pace: 6, how: 'Watch the pads light up, then tap them in the same order.', make: echoPads },
+    { id: 'arrival', skill: 'remember', name: 'New Arrival', pace: 5.5, how: 'Remember the group. Then tap the mote who was not there.', make: newArrival },
+    { id: 'lights', skill: 'remember', name: 'Night Lights', pace: 5, how: 'Some windows light up. When they go dark, tap the same ones.', make: nightLights },
+    { id: 'wanted', skill: 'remember', name: 'Snack Orders', pace: 6, how: 'Remember which snack each mote wants.', make: whoWanted },
+    { id: 'next', skill: 'reason', name: 'What’s Next?', pace: 4, how: 'Work out the pattern and tap what comes next.', make: whatsNext },
+    { id: 'clues', skill: 'reason', name: 'Clue Club', pace: 5, how: 'Only one mote fits every clue. Tap it.', make: clueClub },
+    { id: 'machine', skill: 'reason', name: 'Magic Machine', pace: 5.5, how: 'The machine always does the same thing. Tap what comes out last.', make: magicMachine },
+    { id: 'finish', skill: 'reason', name: 'Finish Line', pace: 6, how: 'Use the clues to work out the race order.', make: finishLine },
+    { id: 'gap', skill: 'count', name: 'Gap Math', pace: 4, how: 'Tap the number that makes the sum true.', make: gapMath },
+    { id: 'bite', skill: 'count', name: 'Big Bite', pace: 4, how: 'Tap the biggest value. Read carefully, because later on it asks for the smallest.', make: bigBite },
+    { id: 'stall', skill: 'count', name: 'Snack Stall', pace: 5.5, how: 'Add up the price tags and tap the answer.', make: snackStall },
+    { id: 'slice', skill: 'count', name: 'Slice It', pace: 4, how: 'Tap the pie that shows the same amount.', make: sliceIt },
+    { id: 'turned', skill: 'picture', name: 'Same But Turned', pace: 5, how: 'Find the same shape after a turn. Look out for mirror images.', make: sameButTurned },
+    { id: 'fold', skill: 'picture', name: 'Fold and Poke', pace: 5, how: 'The paper is folded, then poked. Picture it opened out again.', make: foldAndPoke },
+    { id: 'bird', skill: 'picture', name: 'Bird’s-Eye View', pace: 5.5, how: 'Picture the blocks from straight above and tap the matching view.', make: birdsEye },
+    { id: 'robot', skill: 'picture', name: 'Robot Route', pace: 5.5, how: 'Follow the arrows in your head. Tap the square where the robot stops.', make: robotRoute }
+  ];
+  const LEVELS = ['Grade 2', 'Grade 3', 'Grade 4', 'Grade 5', 'Grade 6', 'Junior high', 'Challenge'];
+  window.Games = { SKILLS, GAMES, LEVELS, pick, shuffle, sample, range };
+})();
