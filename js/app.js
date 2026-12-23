@@ -1,7 +1,7 @@
 /* Thunk! screens, question panels, scoring and input. */
 (function () {
   'use strict';
-  const A = window.Art, { SKILLS, GAMES, LEVELS, RANKS, pick, range } = window.Games;
+  const A = window.Art, { SKILLS, GAMES, RANKS, pick, range } = window.Games;
   const app = document.getElementById('app'), over = document.getElementById('over');
   const TEAM = [
     { name: 'Orange', color: '#FF7A4D' }, { name: 'Blue', color: '#6AA8FF' },
@@ -110,7 +110,7 @@
     const grid = el('div', 'ranks');
     RANKS.forEach((name, i) => {
       const more = extra && extra(i + 1);
-      const b = button('rank', `<span class="pic">${A.rank(i + 1)}</span><b>${name}</b><small>${LEVELS[i]}</small>${more ? `<em>${more}</em>` : ''}`, () => choose(i + 1));
+      const b = button('rank', `<span class="pic">${A.rank(i + 1)}</span><b>${name}</b><small>Level ${i + 1}</small>${more ? `<em>${more}</em>` : ''}`, () => choose(i + 1));
       b.setAttribute('aria-pressed', i + 1 === value); grid.append(b);
     });
     return grid;
@@ -122,7 +122,7 @@
     box.append(h, levelCards(value, v => { close(); choose(v); }), button('ghost dark', 'Cancel', close));
     sheet.append(box); over.append(sheet); back = close; box.querySelector('[aria-pressed=true]').focus();
   }
-  const levelLabel = v => `<span class="pic">${A.rank(v)}</span><span><b>${RANKS[v - 1]}</b><small>${LEVELS[v - 1]}</small></span>`;
+  const levelLabel = v => `<span class="pic">${A.rank(v)}</span><span><b>${RANKS[v - 1]}</b><small>Level ${v}</small></span>`;
   function levelButton(who, get, set) {
     const b = button('lvl', levelLabel(get()), () => levelSheet('Difficulty for ' + who(), get(), v => { set(v); b.innerHTML = levelLabel(v); b.focus(); }));
     return b;

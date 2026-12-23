@@ -16,7 +16,7 @@ After a minute or two the game is at <https://zideyou.github.io/Thunk/>.
 
 | Mode | What happens |
 | --- | --- |
-| Team Race | 2 to 4 teams. **All together** gives each team its own side of the screen. **Take turns** suits a monitor or a casting phone. Each team can start at its own grade level. |
+| Team Race | 2 to 4 teams. **All together** gives each team its own side of the screen. **Take turns** suits a monitor or a casting phone. Each team can start at its own difficulty. |
 | Brain Check | One surprise game from each skill, then a score for all five. |
 | Practice | Pick any game, play for 60 seconds and beat your best. |
 
@@ -34,9 +34,9 @@ After a minute or two the game is at <https://zideyou.github.io/Thunk/>.
 
 | Egg | Hatchling | Fledgling | Flyer | Swift | Hawk | Phoenix |
 | --- | --- | --- | --- | --- | --- | --- |
-| Grade 2 | Grade 3 | Grade 4 | Grade 5 | Grade 6 | Junior high | Challenge |
+| Level 1 | Level 2 | Level 3 | Level 4 | Level 5 | Level 6 | Level 7 |
 
-You choose a difficulty before every Practice game and Brain Check. In a Team Race each team has its own, and you can change it before each round. Three right answers in a row makes the questions harder. Two misses in a row makes them easier, but a team never drops below the difficulty it chose. A team that wins a round by a lot starts the next one a step harder, unless you switch that off. The grades are a guide, not a test result.
+You choose a difficulty before every Practice game and Brain Check. In a Team Race each team has its own, and you can change it before each round. Three right answers in a row makes the questions harder. Two misses in a row makes them easier, but a team never drops below the difficulty it chose. A team that wins a round by a lot starts the next one a step harder, unless you switch that off. As a rough guide for teachers, level 1 suits Grade 2, level 5 suits Grade 6 and level 6 suits junior high. The game does not show grades.
 
 ## Controls
 

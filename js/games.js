@@ -400,8 +400,7 @@
     { id: 'bird', skill: 'picture', name: 'Bird’s-Eye View', pace: 5.5, how: 'Picture the blocks from straight above and tap the matching view.', make: birdsEye },
     { id: 'robot', skill: 'picture', name: 'Robot Route', pace: 5.5, how: 'Follow the arrows in your head. Tap the square where the robot stops.', make: robotRoute }
   ];
-  const LEVELS = ['Grade 2', 'Grade 3', 'Grade 4', 'Grade 5', 'Grade 6', 'Junior high', 'Challenge'];
   /* The difficulty ranks: one bird for each level. */
   const RANKS = ['Egg', 'Hatchling', 'Fledgling', 'Flyer', 'Swift', 'Hawk', 'Phoenix'];
-  window.Games = { SKILLS, GAMES, LEVELS, RANKS, pick, shuffle, sample, range };
+  window.Games = { SKILLS, GAMES, RANKS, pick, shuffle, sample, range };
 })();

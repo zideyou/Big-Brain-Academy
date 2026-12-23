@@ -38,6 +38,7 @@ const url = 'file://' + path.join(__dirname, '../index.html'), shots = process.a
     await p.click('.m3'); await p.click('.card'); await shot('level');
     const box = await p.evaluate(() => [...document.querySelectorAll('.rank')].map(r => { const x = r.getBoundingClientRect(); return [x.left, x.right, x.width, r.scrollWidth - r.clientWidth]; }));
     assert(box.every(x => x[0] >= 0 && x[1] <= w && x[2] >= 44 && x[3] <= 0), n + ' cards do not fit ' + JSON.stringify(box));
+    assert(!/grade|junior/i.test(await p.innerText('.ranks')), 'grades should not show');
     await p.goto(url); await p.click('.m2'); await shot('check'); await p.goto(url); await p.click('.m1'); await p.click('.seg:text-is("4")'); await p.click('.box > .big'); await shot('pick');
     await p.click('.card'); await shot('ready');
   } };
