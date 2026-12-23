@@ -161,7 +161,18 @@
         this.job = wait(q.intro.ms, () => this.question());
       } else if (q.flash) this.flash(); else this.question();
     }
-    question() { this.show(this.q.ask, this.q.stage, this.q.opts); this.open = true; }
+    question() { this.show(this.q.ask, this.q.stage, this.q.opts); this.open = true; if (this.q.kind === 'time') this.orbit(); }
+    /* Move the comet along its path. A tap just after it leaves still counts, because casting adds a short delay. */
+    orbit() {
+      const q = this.q, kids = this.dom.opts.children; let k = 0;
+      const hop = () => {
+        const i = q.path[k % q.path.length]; [...kids].forEach((x, j) => x.classList.toggle('lit', i === j));
+        this.late = this.lit; this.lit = i; this.grace = true; stop(this.graceJob); this.graceJob = wait(180, () => { this.grace = false; });
+        if (++k > q.path.length * q.laps) { this.finish(false, kids[q.answer[0]]); return; }
+        this.job = wait(q.ms, hop);
+      };
+      this.lit = this.late = -1; hop();
+    }
     flash() {
       const q = this.q; this.show(q.watch, null, q.opts); this.dom.opts.classList.add('watch');
       const b = [...this.dom.opts.children];
@@ -221,6 +232,7 @@
     tap(i) {
       if (!this.open || paused || this.over) return;
       const q = this.q, b = this.dom.opts.children[i];
+      if (q.kind === 'time') { stop(this.job); return this.finish(i === q.answer[0] && (this.lit === i || this.grace && this.late === i), b); }
       if (q.kind === 'do') return this.act(i, b);
       if (q.kind === 'pick') return this.finish(i === q.answer[0], b);
       if (q.kind === 'set') {
@@ -325,6 +337,8 @@
         : g.id === 'twins' ? A.svg(210, 100, [0, 1].map(i => A.at(i * 108, 0, 100, A.moteIn({ body: 'tall', color: 'purple', top: 'horns', mark: 'spots', eyes: 1 }))).join(''))
         : g.id === 'arrival' ? A.svg(210, 100, A.at(0, 0, 100, A.moteIn({ body: 'block', color: 'red', top: 'cap', mark: 'plain', eyes: 2 })) + A.text(158, 52, 90, '?'))
         : g.id === 'clues' ? A.svg(210, 100, A.at(0, 0, 100, A.moteIn({ body: 'cone', color: 'blue', top: 'leaf', mark: 'stripes', eyes: 3 })) + A.text(158, 52, 90, '✓', '#12866F'))
+        : g.id === 'comet' ? A.svg(330, 100, q.opts.slice(0, 2).map((o, i) => A.at(i * 110, 0, 100, o.replace(/^<svg[^>]*>|<\/svg>$/g, ''))).join('') + A.at(222, 0, 100, A.shapeIn('star', 'yellow')))
+        : g.id === 'locker' ? q.intro.art
         : g.id === 'tidy' ? A.svg(320, 100, A.at(0, 0, 100, A.shapeIn('star', 'yellow')) + A.at(110, 0, 100, A.shapeIn('drop', 'blue')) + `<rect x="226" y="8" width="84" height="84" rx="14" fill="none" stroke="${A.INK}" stroke-width="5" stroke-dasharray="11 9"/>`)
         : ['pairs', 'lamps'].includes(g.id) ? (() => { const f = q.opts.map(o => o.replace(/^<svg[^>]*>|<\/svg>$/g, '')).slice(0, 3); if (g.id === 'pairs') { f[0] = f[2] = A.shapeIn('star', 'yellow'); } return A.svg(330, 100, f.map((x, i) => A.at(i * 112, 0, 100, x)).join('')); })()
         : g.id === 'path' ? A.svg(130, 100, [[20, 75], [50, 75], [50, 45], [80, 45], [80, 18], [110, 18]].map(([x, y], i) => `<circle cx="${x}" cy="${y}" r="12" fill="${i % 2 ? '#FFC21A' : '#FFE08A'}" stroke="${A.INK}" stroke-width="4"/>`).join(''))

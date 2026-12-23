@@ -19,21 +19,22 @@ const INPUTS = { phone: 'Monitor', touch: 'Touch smartboard', mouse: 'Monitor', 
       const a = await p.evaluate(([id, L]) => {
         const x = Thunk.panels()[0]; if (x.job) x.job.dead = true;
         x.over = false; x.game = Games.GAMES.find(g => g.id === id); x.level = L; x.q = x.game.make(L); x.taps = []; x.cur = -1; x.question(); x.was = x.right;
-        return { list: x.q.answer, cols: x.cols };
+        return { list: x.q.answer, cols: x.cols, time: x.q.kind === 'time' };
       }, [id, L]);
       if (shots && input === 'phone' && L === 7) await p.screenshot({ path: `${shots}/p-${id}.png` });
       if (shots && input === 'letters' && L === 5) await p.screenshot({ path: `${shots}/m-${id}.png` });
       let cur = 0; if (input === 'arrows') await p.keyboard.press('ArrowRight');
+      const lit = i => a.time && p.waitForFunction(i => Thunk.panels()[0].lit === i, i); // timed games: wait for the light
       for (const i of a.list) {
-        if (input === 'letters') await p.keyboard.press('ABCDEFGHIJKLMNOPQRSTUVWXYZ1234'[i].toLowerCase());
+        if (input === 'letters') { await lit(i); await p.keyboard.press('ABCDEFGHIJKLMNOPQRSTUVWXYZ1234'[i].toLowerCase()); }
         else if (input === 'arrows') {
           const go = async (n, plus, minus) => { for (let k = 0; k < Math.abs(n); k++) await p.keyboard.press(n > 0 ? plus : minus); };
           const across = (i % a.cols) - (cur % a.cols), down = Math.floor(i / a.cols) - Math.floor(cur / a.cols);
           if (down < 0) { await go(down, 'ArrowDown', 'ArrowUp'); await go(across, 'ArrowRight', 'ArrowLeft'); } else { await go(across, 'ArrowRight', 'ArrowLeft'); await go(down, 'ArrowDown', 'ArrowUp'); }
-          cur = i; await p.keyboard.press('Enter');
+          cur = i; await lit(i); await p.keyboard.press('Enter');
         } else {
           const r = await p.evaluate(i => { const r = Thunk.panels()[0].dom.opts.children[i].getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }, i);
-          if (input === 'touch' || input === 'phone') await p.touchscreen.tap(...r); else await p.mouse.click(...r);
+          await lit(i); if (input === 'touch' || input === 'phone') await p.touchscreen.tap(...r); else await p.mouse.click(...r);
         }
       }
       if (await p.evaluate(() => { const x = Thunk.panels()[0]; return x.right === x.was + 1; })) played++; else bad.push(`${input}: ${id} level ${L} did not accept the right answer`);
