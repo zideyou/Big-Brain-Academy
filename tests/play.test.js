@@ -52,7 +52,8 @@ const sizes = { board: [1920, 1080], laptop: [1280, 720], phone: [844, 390], tal
     await p.click('text=Touch smartboard'); await p.click('.m1'); await p.click(`text=${style}`); await p.click('.seg:text-is("3") >> nth=1'); await p.click('.seg:text-is("30")'); await p.click('.box > .big');
     await p.evaluate(() => setInterval(() => Thunk.panels().forEach((x, i) => { if (!x.open) return; const a = x.q.answer[x.taps.length], t = a === undefined || Math.random() < 0.1 * (i + 1) ? Math.floor(Math.random() * x.q.opts.length) : a; /* after a slip in a hands-on game, tap anything */ x.dom.opts.children[t].dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true })); }), 90));
     for (let r = 0; r < 3; r++) {
-      await p.click('text=Surprise us');
+      await p.click('text=Spin the wheel'); await p.click('.verdict .big'); const said = await (await p.waitForSelector('.verdict .big:text-is("Play it")', { timeout: 15000 })).evaluate(b => b.closest('.verdict').querySelector('h2').textContent);
+      await p.click('text=Play it'); if (await p.innerText('.ready h2') !== said) bad.push('the wheel should start the game it landed on');
       for (let t = 0; t < (style === 'Take turns' ? 2 : 1); t++) await p.click('.ready .big', { timeout: 60000 });
       await p.waitForSelector('.board', { timeout: 60000 });
       if (r < 2) await p.click('text=Next round');
@@ -75,8 +76,9 @@ const sizes = { board: [1920, 1080], laptop: [1280, 720], phone: [844, 390], tal
   };
   /* a race to a points goal ends when a team gets there */
   const goal = async () => {
-    const p = await open(); await p.click('text=Touch smartboard'); await p.click('.m1'); await p.click('text=First to 1000'); await p.click('.seg:text-is("30")'); await p.click('.box > .big');
-    await p.click('.card'); await p.click('.ready .big'); await p.waitForTimeout(2500); await p.evaluate(() => { Thunk.panels()[1].score = 1200; });
+    const p = await open(); await p.click('text=Touch smartboard'); await p.click('.m1'); await p.click('text=Points goal'); await p.fill('.aim input', '1150'); await p.click('text=Spinning wheel'); await p.click('.seg:text-is("30")'); await p.click('.box > .big');
+    if (!(await p.innerText('.bar')).includes('1150')) bad.push('the chosen goal should show'); await p.click('.verdict .big'); await p.click('text=Play it', { timeout: 15000 });
+    await p.click('.ready .big'); await p.waitForTimeout(2500); await p.evaluate(() => { Thunk.panels()[1].score = 1200; });
     await p.waitForSelector('.board', { timeout: 60000 }); if (!(await p.innerText('.box')).includes('Final score')) bad.push('reaching the goal should end the race');
   };
   /* on a monitor, 3 or more teams must take turns */
