@@ -1,5 +1,5 @@
 /* Plays the English option in a browser. Needs Playwright: node tests/english-play.test.js [part]
-   Parts: board, laptop, phone, tall (does everything fit?), race, check, lists. With no part, all of them run. */
+   Parts: board, laptop, phone, tall (does everything fit?), race, check, lists, keys. With no part, all of them run. */
 const { chromium } = require('playwright'), path = require('path'), assert = require('assert');
 const url = 'file://' + path.join(__dirname, '../index.html'), sizes = { board: [1920, 1080], laptop: [1280, 720], phone: [844, 390], tall: [390, 844] };
 (async () => {
@@ -56,12 +56,31 @@ const url = 'file://' + path.join(__dirname, '../index.html'), sizes = { board: 
       const p = await open('check', 1280, 720, {}, 'monitor', 5); await p.click('.m2'); await p.click('.rank'); await player(p);
       for (let i = 0; i < 5; i++) { await p.click('.ready .big', { timeout: 60000 }); assert.strictEqual(await p.evaluate(() => Thunk.panels()[0].game.english), true); }
       await p.waitForSelector('.report', { timeout: 60000 }); console.log('Brain Check in English:', await p.innerText('.huge'));
-      await p.goto(url); await p.click('.m3'); const few = await p.locator('.card').count(); await p.click('.english .seg:text-is("Off")'); const many = await p.locator('.card').count(); assert(few === 2 && many === 12, `${few} and ${many} games`); assert(await p.isHidden('.lessons-now'));
+      await p.goto(url); await p.click('.m3'); const few = await p.locator('.card').count(); await p.click('.english .seg:text-is("Off")'); const many = await p.locator('.card').count(); assert(few === 5 && many === 12, `${few} and ${many} games`); assert(await p.isHidden('.lessons-now'));
       await p.reload(); await p.click('.m3'); assert.strictEqual(await p.locator('.card').count(), many, 'the switch is remembered');
       /* on a monitor, the spelling game uses the letters of the word as keys */
       await p.click('.english .seg:text-is("On")'); await p.click('.skill:has-text("Remember")'); await p.click('.card:has-text("Quick Glance")'); await p.click('.rank'); await p.click('.ready .big'); await p.waitForFunction(() => Thunk.panels()[0].open, null, { timeout: 15000 });
       assert.strictEqual(await p.locator('.tagkey').count(), 0); const word = await p.evaluate(() => { const q = Thunk.panels()[0].q; return q.answer.map(a => q.keys[a]).join(''); });
       for (const c of word) await p.keyboard.press(c.toLowerCase()); assert.strictEqual(await p.evaluate(() => Thunk.panels()[0].right), 1, 'typing ' + word);
+    },
+    /* every game but the clock and Burrow Pop (inputs.test.js has those), on a monitor: the letters on the answers play it, at an easy, a middle and the hardest level */
+    keys: async () => {
+      const names = await (async () => { const p = await open('keys', 1280, 720); const n = await p.evaluate(() => English.games(English.words(['ge1/5']), English.extra(['ge1/5'])).filter(g => !['clock-en', 'burrow-en'].includes(g.id)).map(g => [g.name, Games.SKILLS.find(s => s.id === g.skill).name])); await p.close(); return n; })();
+      const todo = names.flatMap(n => [1, 4, 7].map(L => [...n, L])), done = todo.length;
+      await Promise.all([1, 2, 3, 4].map(async () => {
+        const p = await open('keys', 1280, 720, { lessons: ['ge1/5', 'lll1/72'] }, 'monitor', 4);
+        while (todo.length) {
+          const [name, skill, L] = todo.pop(), at = `${name} level ${L}`; await p.goto(url); await p.click('.m3'); await p.click(`.skill:has-text("${skill}")`); await p.click(`.card:has-text("${name}")`); await p.locator('.rank').nth(L - 1).click(); await p.click('.ready .big');
+          for (let turn = 1; turn <= 2; turn++) {
+            await p.waitForFunction(() => Thunk.panels()[0].open, null, { timeout: 30000 });
+            const keys = await p.evaluate(() => { const x = Thunk.panels()[0], q = x.q, tags = [...x.dom.opts.children].map(o => (o.querySelector('.tagkey') || {}).textContent); return q.answer.map(a => q.keys ? q.keys[a] : tags[a]); });
+            assert(keys.every(Boolean), at + ' has no letters');
+            for (const k of keys) { if (await p.evaluate(n => Thunk.panels()[0].right >= n, turn)) break; await p.keyboard.press(k.toLowerCase()); }
+            assert.strictEqual(await p.evaluate(() => Thunk.panels()[0].right), turn, `${at}: pressing ${keys} is not right`); await p.waitForFunction(() => !Thunk.panels()[0].open);
+          }
+        }
+      }));
+      console.log(`${done} games and levels played with the letter keys`);
     },
     /* choosing lessons and writing a list */
     lists: async () => {

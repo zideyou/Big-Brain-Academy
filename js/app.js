@@ -149,7 +149,7 @@
   function englishField(again) {
     const box = el('div', 'english'), b = button('ghost dark lessons-now', '', () => chooseLessons(again));
     b.textContent = 'Lessons: ' + lessonNames(); b.hidden = !E.on;
-    const note = el('p', 'note', 'Ten of the games, played with words and clues in English.'); note.hidden = !E.on;
+    const note = el('p', 'note', 'Twenty of the games, played in simple English.'); note.hidden = !E.on;
     box.append(chooser('English', [[false, 'Off'], [true, 'On']], E.on, v => { E.on = v; save(); b.hidden = note.hidden = !v; if (again.redraw) again(); }), b, note);
     return box;
   }
@@ -476,19 +476,19 @@
       const q = g.icon ? { stage: g.icon() } : g.make(3);
       icons[g.id] = g.id === 'lights' ? A.svg(100, 100, range(9).map(i => `<rect x="${8 + i % 3 * 29}" y="${8 + Math.floor(i / 3) * 29}" width="25" height="25" rx="5" fill="${[1, 3, 8].includes(i) ? '#FFC21A' : '#16324F'}"/>`).join(''))
         : g.id === 'robot' ? A.svg(100, 100, A.robotIn(0))
-        : g.id === 'wanted' ? A.svg(200, 100, A.at(0, 0, 100, A.moteIn({ body: 'round', color: 'blue', top: 'leaf', mark: 'plain', eyes: 2 })) + A.at(112, 14, 76, A.snackIn('apple')))
+        : g.id === 'wanted' ? A.svg(200, 100, A.at(0, 0, 100, A.moteIn({ body: 'round', color: 'blue', top: 'leaf', side: 'wings', feet: 'boots', eyes: 'glasses', mouth: 'smile' })) + A.at(112, 14, 76, A.snackIn('apple')))
         : g.id === 'echo' ? A.svg(210, 100, A.at(0, 0, 100, A.shapeIn('star', 'yellow')) + A.at(110, 0, 100, A.shapeIn('drop', 'blue')))
         : g.id === 'bite' ? A.svg(200, 100, A.text(100, 52, 84, '7 > 4'))
-        : g.id === 'stray' ? A.svg(320, 100, [0, 1, 2].map(i => A.at(i * 108, 0, 100, A.moteIn({ body: i === 1 ? 'cone' : 'round', color: i === 1 ? 'yellow' : 'green', top: 'bare', mark: 'plain', eyes: 2 }))).join(''))
-        : g.id === 'twins' ? A.svg(210, 100, [0, 1].map(i => A.at(i * 108, 0, 100, A.moteIn({ body: 'tall', color: 'purple', top: 'horns', mark: 'spots', eyes: 1 }))).join(''))
-        : g.id === 'arrival' ? A.svg(210, 100, A.at(0, 0, 100, A.moteIn({ body: 'block', color: 'red', top: 'cap', mark: 'plain', eyes: 2 })) + A.text(158, 52, 90, '?'))
-        : g.id === 'clues' ? A.svg(210, 100, A.at(0, 0, 100, A.moteIn({ body: 'cone', color: 'blue', top: 'leaf', mark: 'stripes', eyes: 3 })) + A.text(158, 52, 90, '✓', '#12866F'))
+        : g.id === 'stray' ? A.svg(320, 100, [0, 1, 2].map(i => A.at(i * 108, 0, 100, A.moteIn({ body: i === 1 ? 'cone' : 'round', color: i === 1 ? 'yellow' : 'green', top: 'bare', side: 'arms', feet: 'spring', eyes: 'happy', mouth: 'laugh' }))).join(''))
+        : g.id === 'twins' ? A.svg(210, 100, [0, 1].map(i => A.at(i * 108, 0, 100, A.moteIn({ body: 'tall', color: 'purple', top: 'horns', side: 'claws', feet: 'claw', eyes: 'two', mouth: 'grin' }))).join(''))
+        : g.id === 'arrival' ? A.svg(210, 100, A.at(0, 0, 100, A.moteIn({ body: 'block', color: 'red', top: 'cap', side: 'fins', feet: 'tentacles', eyes: 'one', mouth: 'tongue' })) + A.text(158, 52, 90, '?'))
+        : g.id === 'clues' ? A.svg(210, 100, A.at(0, 0, 100, A.moteIn({ body: 'cone', color: 'blue', top: 'leaf', side: 'wings', feet: 'boots', eyes: 'two', mouth: 'smile' })) + A.text(158, 52, 90, '✓', '#12866F'))
         : g.id === 'comet' ? A.svg(330, 100, q.opts.slice(0, 2).map((o, i) => A.at(i * 110, 0, 100, o.replace(/^<svg[^>]*>|<\/svg>$/g, ''))).join('') + A.at(222, 0, 100, A.shapeIn('star', 'yellow')))
         : g.id === 'locker' ? q.intro.art
         : g.id === 'tidy' ? A.svg(320, 100, A.at(0, 0, 100, A.shapeIn('star', 'yellow')) + A.at(110, 0, 100, A.shapeIn('drop', 'blue')) + `<rect x="226" y="8" width="84" height="84" rx="14" fill="none" stroke="${A.INK}" stroke-width="5" stroke-dasharray="11 9"/>`)
         : ['pairs', 'lamps'].includes(g.id) ? (() => { const f = q.opts.map(o => o.replace(/^<svg[^>]*>|<\/svg>$/g, '')).slice(0, 3); if (g.id === 'pairs') { f[0] = f[2] = A.shapeIn('star', 'yellow'); } return A.svg(330, 100, f.map((x, i) => A.at(i * 112, 0, 100, x)).join('')); })()
         : g.id === 'path' ? A.svg(130, 100, [[20, 75], [50, 75], [50, 45], [80, 45], [80, 18], [110, 18]].map(([x, y], i) => `<circle cx="${x}" cy="${y}" r="12" fill="${i % 2 ? '#FFC21A' : '#FFE08A'}" stroke="${A.INK}" stroke-width="4"/>`).join(''))
-        : g.id === 'swap' ? A.svg(300, 100, A.at(0, 0, 100, A.moteIn({ body: 'round', color: 'red', top: 'horns', mark: 'plain', eyes: 1 })) + A.at(200, 0, 100, A.moteIn({ body: 'tall', color: 'green', top: 'cap', mark: 'plain', eyes: 2 })) + `<path d="M112 42H188m-14-13 14 13-14 13M188 68H112m14-13-14 13 14 13" fill="none" stroke="${A.INK}" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>`)
+        : g.id === 'swap' ? A.svg(300, 100, A.at(0, 0, 100, A.moteIn({ body: 'round', color: 'red', top: 'horns', side: 'arms', feet: 'spring', eyes: 'three', mouth: 'oh' })) + A.at(200, 0, 100, A.moteIn({ body: 'tall', color: 'green', top: 'cap', side: 'claws', feet: 'claw', eyes: 'sleepy', mouth: 'flat' })) + `<path d="M112 42H188m-14-13 14 13-14 13M188 68H112m14-13-14 13 14 13" fill="none" stroke="${A.INK}" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>`)
         : g.id === 'slice' ? A.svg(100, 100, A.pieIn(3, 4, '#FFC21A'))
         : q.stage;
     }
@@ -691,12 +691,10 @@
     const race = m.cfg.win === 'goal', max = race ? m.cfg.rounds : Math.max(1, ...m.totals);
     return `<div class="board${race ? ' wins' : ''}">${m.totals.map((t, i) => `<div style="--team:${TEAM[i].color}"><b>${A.esc(m.cfg.names[i])}</b><span><i style="width:${Math.max(2, t / max * 100)}%"></i></span><em>${t}${race ? ' won' : ''} <small>${gained[i]}</small></em></div>`).join('')}</div>`;
   }
-  /* A wheel of ten games, two from each skill. It picks one, and nobody can steer it.
-     The English option has fewer games, so there the wheel holds all of them but the last one played. */
+  /* A wheel of ten games, two from each skill. It picks one, and nobody can steer it. */
   function wheel(m) {
-    const used = [m.game], turn = g => gamesOf(skillOf(g)).indexOf(g);
-    const slots = store.english.on ? games().filter(g => g !== m.game).sort((a, b) => turn(a) - turn(b)).map((g, i) => ({ k: skillOf(g), g, i }))
-      : [0, 1].flatMap(() => SKILLS).map((k, i) => { const g = pick(gamesOf(k).filter(x => !used.includes(x))); used.push(g); return { k, g, i }; });
+    const used = [m.game];
+    const slots = [0, 1].flatMap(() => SKILLS).map((k, i) => { const g = pick(gamesOf(k).filter(x => !used.includes(x))); used.push(g); return { k, g, i }; });
     const n = slots.length, a = 360 / n, at = (deg, r) => [200 + r * Math.sin(deg * Math.PI / 180), 200 - r * Math.cos(deg * Math.PI / 180)].map(v => v.toFixed(1)).join(' ');
     const box = el('div', 'spinner'), disc = el('div', 'disc'), side = el('div', 'verdict'), title = el('h2', '', 'Spin the wheel'), line = el('p', '', 'It picks the next game.');
     disc.innerHTML = `<svg viewBox="0 0 400 420" role="img" aria-label="Spinning wheel"><g class="turning">${slots.map(({ k, g, i }) => `<path d="M200 200L${at((i - 0.5) * a, 190)}A190 190 0 0 1 ${at((i + 0.5) * a, 190)}Z" fill="${k.color}" stroke="${A.INK}" stroke-width="4"/><g transform="rotate(${i * a - 90} 200 200)">${A.text(362, 201, g.name.length > 14 ? 13 : 16, g.name, A.INK, 'end')}</g>`).join('')}</g><circle cx="200" cy="200" r="30" fill="#FFFDF5" stroke="${A.INK}" stroke-width="5"/><path d="M200 34 182 0H218Z" fill="#fff" stroke="${A.INK}" stroke-width="5" stroke-linejoin="round"/></svg>`;
@@ -796,6 +794,7 @@
   let rt; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => relayout && relayout(), 60); });
   document.addEventListener('contextmenu', e => { if (e.target.closest && e.target.closest('.panel')) e.preventDefault(); });
   document.addEventListener('visibilitychange', () => { if (!document.hidden && awake) stayAwake(); if (document.hidden && panels.length && !over.firstChild && back) back(); });
+  addEventListener('load', () => setTimeout(window.Games.loadPhotos, 1500)); // after the page itself, so the menu is not slowed down
   window.Thunk = { panels: () => panels, home };
   home();
 })();

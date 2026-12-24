@@ -39,7 +39,7 @@ Switch **English** on in Team Race, Brain Check or Practice. The rules stay the 
 
 | Game | In English |
 | --- | --- |
-| Burrow Pop | Read the clue and tap the motes with the right word |
+| Burrow Pop | Read the clue and tap the signs with the right word |
 | Slow Reveal | A word appears letter by letter. Tap what it means |
 | Pair Up | Match each word with its clue |
 | Quick Glance | A word flashes up. Tap its letters in order |
@@ -48,9 +48,19 @@ Switch **English** on in Team Race, Brain Check or Practice. The rules stay the 
 | Clue Club | Find the word that fits every clue about its letters |
 | A to Z (Low to High) | Pop the words in ABC order |
 | Set the Clock | Read a time such as "half past three" and set it |
+| Missing Piece | Read a sentence with a gap and tap the missing word |
+| Twin Hunt | Find the same word twice among words that look alike |
+| Tidy Up | Read a job such as "Clear away every word that starts with b" and do it |
+| Face Down | Remember the word cards, then flip only the ones that fit |
+| Backwards Parade | Words pass by. Tap them from the last to the first |
+| Piece Together | Read the clue and join the parts of the word, such as "rain" and "bow" |
 | Robot Route | Read "Go left one, then up two" and find where the robot stops |
+| Finish Line | Read "The cat came in before the dog" and work out the race |
+| Snack Stall | Read "I would like two apples and one pear" and add up the prices |
+| Number Detective | Read clues such as "It is more than twenty" and find the number |
+| Stacked Sheets | Read "The star is on top of the circle" and tap the right picture |
 
-The last two teach times and directions, so they do not use the lessons. Under **My lists** you can write your own list, or copy the chosen lessons and change them. These lists stay on that device.
+Set the Clock and the last five use everyday English (times, directions, numbers and places), so they do not use the lessons. Under **My lists** you can write your own list, or copy the chosen lessons and change them. These lists stay on that device.
 
 ## Difficulty
 
@@ -83,4 +93,4 @@ There is nothing to build or install: open `index.html`. Questions are made in `
 
 Checks: `node tests/questions.test.js` and `node tests/english.test.js`, and `english-play.test.js`, `inputs.test.js`, `levels.test.js` and `play.test.js` in the same folder (these need Playwright).
 
-The Grandstander font is used under the SIL Open Font License (`assets/FONT-LICENSE.txt`).
+The Grandstander font is used under the SIL Open Font License (`assets/FONT-LICENSE.txt`). The photos in Slow Reveal are shared under Creative Commons Attribution 2.0, and `photos/CREDITS.md` names everyone who took them.

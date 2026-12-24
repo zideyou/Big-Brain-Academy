@@ -24,4 +24,14 @@ for (const g of Games.GAMES) for (let L = 1; L <= 7; L++) for (let i = 0; i < 40
   if (q.kind === 'set') assert.strictEqual(new Set(q.answer).size, q.answer.length, at);
   made++;
 }
+/* Slow Reveal: four answers of one category and color at every level, and every photo is in its folder with a credit */
+{
+  const g = Games.GAMES.find(x => x.id === 'reveal'), seen = new Set(), fs = require('fs'), dir = require('path').join(__dirname, '../photos/');
+  for (let L = 1; L <= 7; L++) for (let i = 0; i < 600; i++) {
+    const q = g.make(L), names = q.opts.map(o => o.match(/photos\/([\w-]+)\.jpg/)[1]); names.forEach(n => seen.add(n));
+    assert.strictEqual(new Set(names).size, 4); assert.strictEqual(new Set(names.map(n => n.split('-')[0])).size, 1); assert(q.stage.includes(`photos/${names[q.answer[0]]}.jpg`));
+  }
+  const files = fs.readdirSync(dir).filter(f => f.endsWith('.jpg')), credits = fs.readFileSync(dir + 'CREDITS.md', 'utf8');
+  assert.deepStrictEqual([...seen].map(n => n + '.jpg').sort(), files.sort()); files.forEach(f => assert(credits.includes(`| ${f} | [`), f + ' has no credit'));
+}
 console.log(`${made} questions checked, all fair`);
