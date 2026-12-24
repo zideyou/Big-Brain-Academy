@@ -5,7 +5,7 @@
 (function () {
   'use strict';
   const A = window.Art, G = window.Games;
-  const { INK, COLORS, COLOR_NAMES, SHAPE_NAMES, MOTE, SNACK_NAMES, svg, at, text } = A;
+  const { INK, COLORS, COLOR_NAMES, SHAPE_NAMES, SNACK_NAMES, ITEM_NAMES, svg, at, text } = A;
   const { ri, pick, shuffle, sample, range, by, choice, label, nearby, motes, newMote, changed, norm, turn, flip, poly, canon, polyArt, hands, birdsEye } = G.kit;
   let ids = 0;
   const uid = () => 'm' + (++ids);
@@ -44,22 +44,25 @@
   Object.assign(G.kit, { ANIMAL_NAMES, animalIn }); // the English games use the animals too
 
   /* ---------- SPOT ---------- */
+  /* Everyday items whose outlines are easy to mix up. */
+  const LIKE = [['pencil', 'spoon', 'fork', 'toothbrush', 'paintbrush', 'hammer'], ['hat', 'cap', 'bell', 'lamp', 'bulb', 'umbrella'], ['cup', 'teapot', 'bottle', 'jar', 'basket', 'bulb'],
+    ['handbag', 'basket', 'backpack', 'suitcase', 'gift', 'book'], ['shoe', 'boot', 'sock', 'glove', 'shirt', 'cap'], ['clock', 'watch', 'glasses', 'key', 'scissors', 'phone']];
   function burrowPop(L) {
-    const n = by(L, [4, 5, 6, 6, 8, 9, 9]), k = by(L, [1, 2, 2, 3, 3, 3, 4]), up = by(L, [2, 2, 2, 3, 3, 3, 3]);
+    const n = by(L, [4, 5, 6, 6, 8, 9, 9]), k = by(L, [1, 2, 2, 3, 3, 3, 4]), up = by(L, [2, 2, 2, 3, 3, 3, 3]), [c, c2, c3] = sample(COLOR_NAMES, 3);
     let want, decoys;
     if (L <= 3) {
-      const [s, s2, s3] = sample(SHAPE_NAMES, 3), [c, c2, c3] = sample(COLOR_NAMES, 3);
-      want = A.shapeIn(s, c); decoys = L === 1 ? [[s2, c2], [s3, c3]] : [[s, c2], [s2, c], [s, c3], [s3, c]]; decoys = decoys.map(d => A.shapeIn(...d));
+      const [t, t2, t3] = sample(ITEM_NAMES, 3);
+      want = A.itemIn(t, c); decoys = (L === 1 ? [[t2, c2], [t3, c3]] : [[t, c2], [t2, c], [t, c3], [t3, c]]).map(d => A.itemIn(...d));
     } else if (L <= 5) {
-      const m = newMote(); want = A.moteIn(m); decoys = range(8).map(() => A.moteIn(changed(m, L === 4 ? ['color', 'top', 'body'] : ['mark', 'eyes', 'top'])));
-    } else {
-      const s = pick(['arrow', 'moon', 'bolt']), c = pick(COLOR_NAMES), a = pick([0, 90, 180, 270]), g = r => at(0, 0, 100, A.shapeIn(s, c), r);
-      want = g(a); decoys = (L === 6 ? [90, 180, 270] : [45, 90, 315]).map(r => g(a + r));
+      const [t, t2, t3, t4] = shuffle(pick(LIKE)); want = A.itemIn(t, c); decoys = (L === 4 ? [[t2, c], [t3, c], [t, c2]] : [[t2, c], [t3, c], [t4, c], [t, c2]]).map(d => A.itemIn(...d));
+    } else { // the same thing, turned or as in a mirror
+      const t = pick(['key', 'cup', 'teapot', 'hammer', 'shoe', 'boot', 'cap', 'sock', 'toothbrush']), a = pick([0, 90, 180, 270]), mirror = s => `<g transform="translate(100 0) scale(-1 1)">${s}</g>`, g = (r, m) => at(0, 0, 100, m ? mirror(A.itemIn(t, c)) : A.itemIn(t, c), (r + 360) % 360);
+      want = g(a); decoys = L === 6 ? [g(a + 90), g(a + 180), g(a + 270)] : [g(a + 45), g(a - 45), g(a, 1), g(a + 180, 1)];
     }
-    const answer = sample(range(n), k), item = range(n).map(i => answer.includes(i) ? want : pick(decoys)), who = motes(n, { top: 'bare', mark: 'plain' });
+    const answer = sample(range(n), k), item = range(n).map(i => answer.includes(i) ? want : pick(decoys));
     const path = []; for (let lap = 0; lap < 3; lap++) { const o = shuffle(range(n)); while (o.length) path.push(o.splice(0, up)); }
-    const hole = i => card(`<ellipse cx="50" cy="86" rx="44" ry="11" fill="#5B4230"/><g class="popper">${at(24, 46, 52, A.moteIn(who[i]))}<circle cx="50" cy="28" r="27" fill="#fff" stroke="${INK}" stroke-width="3"/>${at(31, 9, 38, item[i])}</g><path d="M4 86Q50 106 96 86V100H4Z" fill="#8CCB6B" stroke="${INK}" stroke-width="3"/>`);
-    return { ask: `Tap ${k === 1 ? 'the mote' : k === 2 ? 'both motes' : 'all ' + k + ' motes'} holding exactly this`, kind: 'pop', skin: 'burrow', share: 0.27, stage: card(want), opts: range(n).map(hole), answer, path, ms: by(L, [2600, 2500, 2400, 2300, 2100, 1900, 1700]) };
+    const hole = i => card(`<ellipse cx="50" cy="86" rx="44" ry="11" fill="#5B4230"/><g class="popper">${at(16, 6, 68, item[i])}</g><path d="M4 86Q50 106 96 86V100H4Z" fill="#8CCB6B" stroke="${INK}" stroke-width="3"/>`);
+    return { ask: `Tap ${k === 1 ? 'the one that looks' : k === 2 ? 'both that look' : 'all ' + k + ' that look'} exactly like this`, kind: 'pop', skin: 'burrow', share: 0.27, stage: card(want), opts: range(n).map(hole), answer, path, ms: by(L, [2600, 2500, 2400, 2300, 2100, 1900, 1700]) };
   }
   function torchPatrol(L) {
     const kinds = by(L, [2, 3, 3, 4, 4, 5, 5]), top = by(L, [4, 4, 5, 5, 6, 6, 7]), gap = by(L, [2, 2, 1, 1, 1, 1, 1]), names = sample(ANIMAL_NAMES, kinds), id = uid();
@@ -89,18 +92,29 @@
     const wrong = [piece(0, 2), piece(step, 0), piece(-step, 0), piece(step, 2), piece(0, 3)].slice(0, by(L, [2, 3, 3, 3, 4, 5, 5]));
     return choice({ ask: 'Which piece fills the gap?', corner: true, share: 0.5, stage: svg(W, H, `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${scene(0)}</svg><rect x="${x}" y="${y}" width="${s}" height="${s}" fill="#fff" stroke="${INK}" stroke-width="3" stroke-dasharray="7 5"/>${text(x + s / 2, y + s / 2 + 1, 30, '?')}`) }, piece(0, 0), wrong);
   }
+  /* Photos, five in each group (photos/CREDITS.md says who took them). Later rows look more and more alike. */
+  const PHOTOS = [['cats', 'farm', 'small', 'big', 'birds', 'fruit', 'food', 'bugs', 'wheels'],
+    ['dogs', 'kittens', 'horses', 'taxis', 'owls', 'teapots', 'butterflies', 'burgers'],
+    ['rings', 'slices', 'round', 'roses', 'sunflowers', 'starfish', 'snails', 'pandas', 'redpandas', 'clocks', 'violins']];
+  const PHOTO_NAMES = [].concat(...PHOTOS).flatMap(s => range(5).map(i => `${s}-${i + 1}`)), ready = new Set(), kept = [];
+  const photoAt = n => (window.PhotoData || {})[n] || `photos/${n}.jpg`; // the one-file copy carries its photos inside
+  const photoIn = n => `<image href="${photoAt(n)}" width="100" height="100"/>`;
+  /* Fetches the photos one after another, so that they are there when Slow Reveal needs them. */
+  G.loadPhotos = () => { const left = shuffle(PHOTOS).flatMap(row => shuffle(row)).flatMap(s => range(5).map(i => `${s}-${i + 1}`)); const next = () => { const n = left.shift(); if (!n) return; const p = new Image(); p.onload = () => { ready.add(n); next(); }; p.onerror = next; p.src = photoAt(n); kept.push(p); }; next(); next(); next(); };
+  /* Every level has four answers that look alike. Harder levels have smaller squares or a slower zoom. */
   function slowReveal(L) {
-    const n = by(L, [3, 4, 5, 6, 6, 8, 10]), names = sample(ANIMAL_NAMES, n), secs = by(L, [6, 7, 7, 8, 9, 10, 11]), zoom = L >= 3 && Math.random() < 0.5, a = animalIn(names[0]);
+    const row = by(L, [PHOTOS[0], PHOTOS[0], PHOTOS[0].concat(PHOTOS[1]), PHOTOS[1], PHOTOS[1].concat(PHOTOS[2]), PHOTOS[2], PHOTOS[2]]), here = row.filter(s => range(5).every(i => ready.has(`${s}-${i + 1}`))), set = pick(here.length ? here : row);
+    const names = sample(range(5), 4).map(i => `${set}-${i + 1}`), zoom = L >= 3 && Math.random() < 0.5, a = photoIn(names[0]);
     let art;
     if (zoom) {
-      const id = uid(), x = ri(34, 66), y = ri(34, 72), z = by(L, [4, 4, 4, 5, 6, 7, 8]);
-      art = `<style>@keyframes ${id}{from{transform:translate(${50 - x * z}px,${50 - y * z}px) scale(${z})}}</style><rect width="100" height="100" fill="#DDF1FF"/><g style="animation:${id} ${secs}s linear">${a}</g>`;
+      const id = uid(), x = ri(32, 68), y = ri(32, 68), z = by(L, [5, 5, 5, 6, 7, 8, 9]), secs = by(L, [7, 7, 7, 9, 11, 13, 15]);
+      art = `<style>@keyframes ${id}{from{transform:translate(${50 - x * z}px,${50 - y * z}px) scale(${z})}}</style><g style="animation:${id} ${secs}s linear">${a}</g>`;
     } else {
-      const c = by(L, [4, 4, 5, 5, 6, 6, 7]), u = 100 / c, order = shuffle(range(c * c));
-      art = '<rect width="100" height="100" fill="#DDF1FF"/>' + a + order.map((t, i) => `<rect class="peel" style="animation-delay:${(i / (c * c) * secs).toFixed(2)}s" x="${(t % c * u).toFixed(2)}" y="${(Math.floor(t / c) * u).toFixed(2)}" width="${(u + 0.3).toFixed(2)}" height="${(u + 0.3).toFixed(2)}" fill="${(t % c + Math.floor(t / c)) % 2 ? '#3E5C8A' : '#4F709F'}"/>`).join('');
+      const c = by(L, [4, 5, 6, 8, 10, 12, 14]), secs = by(L, [7, 8, 8, 9, 10, 11, 12]), u = 100 / c, order = shuffle(range(c * c));
+      art = a + order.map((t, i) => `<rect class="peel" style="animation-delay:${(i / (c * c) * secs).toFixed(2)}s" x="${(t % c * u).toFixed(2)}" y="${(Math.floor(t / c) * u).toFixed(2)}" width="${(u + 0.3).toFixed(2)}" height="${(u + 0.3).toFixed(2)}" fill="${(t % c + Math.floor(t / c)) % 2 ? '#3E5C8A' : '#4F709F'}"/>`).join('');
     }
-    const o = x => card(animalIn(x));
-    return choice({ ask: 'Who is it? Answer as soon as you know', share: 0.5, stage: card(art) }, o(names[0]), names.slice(1).map(o));
+    const o = x => card(photoIn(x));
+    return choice({ ask: 'Which photo is it? Answer as soon as you know', share: 0.5, stage: card(art) }, o(names[0]), names.slice(1).map(o));
   }
 
   /* ---------- REMEMBER ---------- */
@@ -310,8 +324,7 @@
   const shade = art => art.replace(/(fill|stroke)="(?!none)[^"]*"/g, '$1="#2A3550"');
   function shadowShow(L) {
     const n = by(L, [3, 4, 4, 5, 5, 6, 6]), k = L >= 4 ? 2 : 1; let all;
-    if (L <= 2) all = sample(SHAPE_NAMES, n).map(s => A.shapeIn(s, pick(COLOR_NAMES)));
-    else if (L <= 4) { const s = sample(SNACK_NAMES.filter(x => x !== 'cookie'), 3); all = s.map(A.snackIn).concat(sample(SHAPE_NAMES, n - 3).map(x => A.shapeIn(x, pick(COLOR_NAMES)))); } else { const seen = new Set(); all = []; while (all.length < n) { const m = newMote(), id = m.body + m.top; if (!seen.has(id)) { seen.add(id); all.push(A.moteIn(m)); } } }
+    all = sample(L <= 2 ? ITEM_NAMES : pick(LIKE), n).map(t => A.itemIn(t, pick(COLOR_NAMES))); // harder levels: outlines that are easy to mix up
     const order = shuffle(range(n)), pos = k === 1 ? [90] : [62, 122];
     const casts = pos.map((x, i) => `<g class="sway" style="animation-delay:-${ri(0, 30) / 10}s;animation-duration:${by(L, [5, 4.6, 4.2, 4, 3.6, 3.2, 2.8]) + i}s;transform-origin:${x + 50}px 80px">${at(x, 26, 100, shade(all[i]), L >= 6 ? pick([-20, 20]) : 0)}</g>`).join('');
     const stage = svg(280, 170, `<rect x="4" y="4" width="272" height="150" rx="10" fill="#FFF1B8" ${S}/>${casts}<path d="M0 158H280" ${S} stroke-width="8"/>`);
@@ -382,10 +395,10 @@
   }
 
   const add = (skill, id, name, pace, how, make, icon) => G.GAMES.push({ id, skill, name, pace, how, make, icon });
-  add('spot', 'burrow', 'Burrow Pop', 5, 'Motes pop up holding things. Tap only the ones holding an exact match.', burrowPop, () => svg(100, 100, `<ellipse cx="50" cy="86" rx="44" ry="11" fill="#5B4230"/>${at(16, 16, 68, A.moteIn({ body: 'round', color: 'purple', top: 'leaf', mark: 'plain', eyes: 2 }))}<path d="M4 82Q50 104 96 82V100H4Z" fill="#8CCB6B"/>`));
+  add('spot', 'burrow', 'Burrow Pop', 5, 'Everyday things pop up. Tap only the ones that match the picture exactly.', burrowPop, () => svg(100, 100, `<ellipse cx="50" cy="86" rx="44" ry="11" fill="#5B4230"/>${at(16, 12, 68, A.itemIn('teapot', 'blue'))}<path d="M4 82Q50 104 96 82V100H4Z" fill="#8CCB6B"/>`));
   add('spot', 'torch', 'Torch Patrol', 8, 'Drag the torch around the dark room. Tap the animal there is most of.', torchPatrol, () => svg(160, 100, `<rect width="160" height="100" rx="10" fill="#101B33"/><circle cx="80" cy="50" r="42" fill="#FFF1B8"/>${at(52, 20, 56, animalIn('owl'))}`));
   add('spot', 'piece', 'Missing Piece', 5, 'A piece is missing from the picture. Tap the one whose lines and colors join up.', missingPiece);
-  add('spot', 'reveal', 'Slow Reveal', 4, 'An animal appears little by little. Tap who it is as soon as you know.', slowReveal, () => svg(100, 100, animalIn('panda') + '<rect width="50" height="50" fill="#4F709F"/><rect x="50" y="50" width="50" height="50" fill="#4F709F"/>'));
+  add('spot', 'reveal', 'Slow Reveal', 6, 'A photo appears little by little. Tap the same photo as soon as you know which one it is.', slowReveal, () => svg(100, 100, photoIn('pandas-3') + '<rect width="50" height="50" fill="#4F709F"/><rect x="50" y="50" width="50" height="50" fill="#4F709F"/>'));
   add('remember', 'glance', 'Quick Glance', 6, 'A row flashes up and disappears. Tap it back in the same order.', quickGlance, () => svg(260, 100, ['7', '2', '9'].map((x, i) => text(50 + i * 80, 53, 84, x)).join('')));
   add('remember', 'facedown', 'Face Down', 9, 'Remember the cards. When they turn over, flip only the ones you are asked for.', faceDown, () => svg(210, 100, at(0, 0, 100, animalIn('cat')) + `<rect x="116" y="8" width="84" height="84" rx="14" fill="#7C5BD1" ${S}/><circle cx="158" cy="50" r="18" fill="#FFC21A" ${S}/>`));
   add('remember', 'parade', 'Backwards Parade', 7, 'Animals pass by one at a time. Tap them back from last to first.', backwardsParade, () => svg(320, 100, ['mouse', 'pig', 'frog'].map((x, i) => at(i * 108, 0, 100, animalIn(x))).join('')));
@@ -399,7 +412,7 @@
   add('count', 'clock', 'Set the Clock', 9, 'Drag the hands, or use the arrows, until the clock shows the right time.', setTheClock);
   add('count', 'balloons', 'Low to High', 7, 'Pop the balloons in order, from the lowest number to the highest.', lowToHigh, () => svg(210, 100, [['red', 3], ['blue', 8]].map(([c, v], i) => `<ellipse cx="${50 + i * 110}" cy="50" rx="42" ry="45" fill="${COLORS[c]}" ${S}/>` + text(50 + i * 110, 53, 54, v, '#fff')).join('')));
   add('picture', 'together', 'Piece Together', 8, 'Picture the pieces joined up. Tap the ones that build the dark shape.', pieceTogether);
-  add('picture', 'shadow', 'Shadow Show', 5, 'Shadows grow, shrink and overlap. Tap what is making them.', shadowShow);
+  add('picture', 'shadow', 'Shadow Show', 5, 'Everyday things make shadows that grow, shrink and overlap. Tap what is making them.', shadowShow);
   add('picture', 'track', 'Track Layer', 9, 'The track has gaps. Tap the right piece for the yellow gap before the train gets there.', trackLayer);
   add('picture', 'spin', 'Spin Table', 6, 'Picture the blocks from where the red arrow points. Tap the matching view.', spinTable);
   function moteShuffleIcon() { return at(0, 0, 100, A.moteIn({ body: 'round', color: 'green', top: 'horns', mark: 'plain', eyes: 1 })) + `<path d="M118 94V48Q118 10 158 10T198 48V94Z" fill="#8FA3C2" ${S}/>`; }

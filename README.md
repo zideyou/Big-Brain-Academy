@@ -39,7 +39,7 @@ Switch **English** on in Team Race, Brain Check or Practice. The rules stay the 
 
 | Game | In English |
 | --- | --- |
-| Burrow Pop | Read the clue and tap the motes with the right word |
+| Burrow Pop | Read the clue and tap the signs with the right word |
 | Slow Reveal | A word appears letter by letter. Tap what it means |
 | Pair Up | Match each word with its clue |
 | Quick Glance | A word flashes up. Tap its letters in order |
@@ -93,4 +93,4 @@ There is nothing to build or install: open `index.html`. Questions are made in `
 
 Checks: `node tests/questions.test.js` and `node tests/english.test.js`, and `english-play.test.js`, `inputs.test.js`, `levels.test.js` and `play.test.js` in the same folder (these need Playwright).
 
-The Grandstander font is used under the SIL Open Font License (`assets/FONT-LICENSE.txt`).
+The Grandstander font is used under the SIL Open Font License (`assets/FONT-LICENSE.txt`). The photos in Slow Reveal are shared under Creative Commons Attribution 2.0, and `photos/CREDITS.md` names everyone who took them.

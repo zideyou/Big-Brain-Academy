@@ -5,7 +5,7 @@
   'use strict';
   const A = window.Art, G = window.Games, W = window.WordLists;
   const { INK, COLORS, COLOR_NAMES, svg, at, text } = A;
-  const { ri, pick, shuffle, sample, range, by, choice, label, nearby, motes, hands, ANIMAL_NAMES, animalIn } = G.kit;
+  const { ri, pick, shuffle, sample, range, by, choice, label, nearby, hands, ANIMAL_NAMES, animalIn } = G.kit;
   const S = `stroke="${INK}" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"`;
   const plain = s => s.toLowerCase().replace(/[^a-z]/g, '');
 
@@ -91,7 +91,6 @@
   const wordCard = w => svg(200, 84, fit(100, 42, 190, 78, 44, w));
   const clueCard = c => svg(300, 130, fit(150, 65, 288, 124, 34, c));
   function clueSign(c) { const n = wrap(c, 15).length, h = n * 50 + 30; return svg(660, h, `<rect x="3" y="3" width="654" height="${h - 6}" rx="22" fill="#FFF4D9" ${S}/>` + fit(330, h / 2, 630, h - 20, 42, c)); }
-  const mote = () => A.moteIn(motes(1, { top: 'bare', mark: 'plain' })[0]);
 
   function games(pool, spare) {
     const used = new Map();
@@ -115,12 +114,12 @@
     /* ---------- SPOT ---------- */
     function burrowPop(L) {
       const n = by(L, [4, 5, 6, 6, 8, 9, 9]), k = by(L, [1, 2, 2, 3, 3, 3, 4]), up = by(L, [2, 2, 2, 3, 3, 3, 3]);
-      const t = target(e => e.w.length < 12), wrong = more(t, by(L, [2, 3, 4, 4, 5, 6, 6]), e => e.w.length < 12, apart, L >= 5), who = motes(n, { top: 'bare', mark: 'plain' });
+      const t = target(e => e.w.length < 12), wrong = more(t, by(L, [2, 3, 4, 4, 5, 6, 6]), e => e.w.length < 12, apart, L >= 5);
       const answer = sample(range(n), k); let left = []; const next = () => { if (!left.length) left = shuffle(wrong); return left.pop(); };
       const item = range(n).map(i => answer.includes(i) ? t : next());
       const path = []; for (let lap = 0; lap < 3; lap++) { const o = shuffle(range(n)); while (o.length) path.push(o.splice(0, up)); }
-      const hole = i => svg(150, 100, `<ellipse cx="75" cy="86" rx="68" ry="11" fill="#5B4230"/><g class="popper">${at(49, 46, 52, A.moteIn(who[i]))}<rect x="4" y="5" width="142" height="48" rx="12" fill="#fff" stroke="${INK}" stroke-width="3"/>${fit(75, 29, 134, 42, 32, item[i].w)}</g><path d="M4 86Q75 106 146 86V100H4Z" fill="#8CCB6B" stroke="${INK}" stroke-width="3"/>`);
-      return { ask: `Tap ${k === 1 ? 'the mote' : k === 2 ? 'both motes' : 'all ' + k + ' motes'} with the word for this clue`, kind: 'pop', skin: 'burrow', share: 0.27, stage: clueSign(t.c), opts: range(n).map(hole), answer, path, ms: by(L, [3400, 3200, 3000, 3000, 2700, 2400, 2100]) };
+      const hole = i => svg(150, 100, `<ellipse cx="75" cy="86" rx="68" ry="11" fill="#5B4230"/><g class="popper"><rect x="69" y="50" width="12" height="50" fill="#C98B4F" stroke="${INK}" stroke-width="3"/><rect x="4" y="5" width="142" height="48" rx="12" fill="#fff" stroke="${INK}" stroke-width="3"/>${fit(75, 29, 134, 42, 32, item[i].w)}</g><path d="M4 86Q75 106 146 86V100H4Z" fill="#8CCB6B" stroke="${INK}" stroke-width="3"/>`);
+      return { ask: `Tap ${k === 1 ? 'the sign' : k === 2 ? 'both signs' : 'all ' + k + ' signs'} with the word for this clue`, kind: 'pop', skin: 'burrow', share: 0.27, stage: clueSign(t.c), opts: range(n).map(hole), answer, path, ms: by(L, [3400, 3200, 3000, 3000, 2700, 2400, 2100]) };
     }
     function slowReveal(L) {
       const t = target(e => e.w.length < 13), wrong = more(t, by(L, [2, 2, 3, 3, 4, 5, 5]), all, apart, L >= 4), chars = [...t.w], n = chars.length;
@@ -377,7 +376,7 @@
     const tag = (x, w, s, fill) => `<rect x="${x + 3}" y="18" width="${w - 6}" height="64" rx="14" fill="${fill || '#fff'}" ${S}/>` + fit(x + w / 2, 50, w - 22, 56, 36, s);
     const game = (id, pace, how, make, icon, name) => Object.assign({}, base(id), { id: id + '-en', pace, how, make, icon, name: name || base(id).name, english: true });
     return [
-      game('burrow', 6, 'Read the clue. Motes pop up with words. Tap only the ones with the right word.', burrowPop, () => card(150, `<ellipse cx="75" cy="88" rx="60" ry="10" fill="#5B4230"/>${at(48, 44, 54, mote())}<rect x="20" y="4" width="110" height="44" rx="12" fill="#fff" ${S}/>${text(75, 27, 34, 'word')}`)),
+      game('burrow', 6, 'Read the clue. Signs pop up with words. Tap only the ones with the right word.', burrowPop, () => card(150, `<ellipse cx="75" cy="88" rx="60" ry="10" fill="#5B4230"/><path d="M69 44H81V90H69Z" fill="#C98B4F" ${S}/><rect x="20" y="4" width="110" height="44" rx="12" fill="#fff" ${S}/>${text(75, 27, 34, 'word')}`)),
       game('reveal', 7, 'A word appears letter by letter. Tap what it means as soon as you know.', slowReveal, () => card(230, ['w', '', 'r', ''].map((c, i) => `<rect x="${i * 56 + 6}" y="18" width="50" height="66" rx="8" fill="${c ? '#fff' : '#4F709F'}" ${S}/>` + text(i * 56 + 31, 53, 46, c)).join(''))),
       game('pairs', 15, 'Read the cards before they turn over. Then flip them two at a time to match each word with its clue.', pairUp, () => card(300, tag(0, 130, 'word', '#FFE08A') + tag(160, 140, 'clue') + `<path d="M136 50H154" ${S}/>`)),
       game('glance', 8, 'A word flashes up and disappears. Tap the letters in order to spell it.', quickGlance, () => card(260, ['a', 'b', 'c'].map((c, i) => `<rect x="${i * 84 + 8}" y="12" width="74" height="74" rx="14" fill="#fff" ${S}/>` + text(i * 84 + 45, 50, 50, c)).join(''))),

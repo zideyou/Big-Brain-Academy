@@ -794,6 +794,7 @@
   let rt; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => relayout && relayout(), 60); });
   document.addEventListener('contextmenu', e => { if (e.target.closest && e.target.closest('.panel')) e.preventDefault(); });
   document.addEventListener('visibilitychange', () => { if (!document.hidden && awake) stayAwake(); if (document.hidden && panels.length && !over.firstChild && back) back(); });
+  addEventListener('load', () => setTimeout(window.Games.loadPhotos, 1500)); // after the page itself, so the menu is not slowed down
   window.Thunk = { panels: () => panels, home };
   home();
 })();
