@@ -37,8 +37,9 @@
   }
 
   const newMote = fix => Object.assign({
-    body: pick(MOTE.body), color: pick(MOTE.color), top: pick(MOTE.top), side: pick(MOTE.side), feet: pick(MOTE.feet)
+    body: pick(MOTE.body), color: pick(MOTE.color), top: pick(MOTE.top), side: pick(MOTE.side), feet: pick(MOTE.feet), eyes: pick(MOTE.eyes), mouth: pick(MOTE.mouth)
   }, fix);
+  // The face is left out, so two motes in a question never differ only by their faces.
   const key = m => [m.body, m.color, m.top, m.side, m.feet].join();
   function motes(n, fix, taken) {
     const seen = new Set((taken || []).map(key)), out = [];
@@ -64,6 +65,7 @@
     const fix = {};
     if (L >= 3) fix.color = pick(MOTE.color);
     if (L >= 5) fix.body = pick(MOTE.body);
+    if (L >= 6) { fix.eyes = pick(MOTE.eyes); fix.mouth = pick(MOTE.mouth); } // one face for all, so the outlines have to match
     const list = motes(n - 1, fix);
     const order = shuffle(list.concat([list[0]]));
     return { ask: 'Tap the two that match', kind: 'set', opts: order.map(A.mote), answer: range(n).filter(i => order[i] === list[0]) };
@@ -159,14 +161,15 @@
     ['color', v => `is ${v}`, v => `is not ${v}`],
     ['side', v => v === 'arms' ? 'has hands' : `has ${v}`, v => v === 'arms' ? 'has no hands' : `has no ${v}`],
     ['top', v => ({ bare: 'has nothing on its head', horns: 'has horns', leaf: 'has a leaf on top', cap: 'wears a hat', antennae: 'has two antennae', ears: 'has long ears', crest: 'has spiky hair' })[v], v => ({ bare: 'has something on its head', horns: 'has no horns', leaf: 'has no leaf', cap: 'has no hat', antennae: 'has no antennae', ears: 'has no long ears', crest: 'has no spiky hair' })[v]],
-    ['feet', v => ({ boots: 'wears boots', claw: 'has bird feet', tentacles: 'has tentacles', spring: 'has a spring' })[v], v => ({ boots: 'has no boots', claw: 'has no bird feet', tentacles: 'has no tentacles', spring: 'has no spring' })[v]]
+    ['feet', v => ({ boots: 'wears boots', claw: 'has bird feet', tentacles: 'has tentacles', spring: 'has a spring' })[v], v => ({ boots: 'has no boots', claw: 'has no bird feet', tentacles: 'has no tentacles', spring: 'has no spring' })[v]],
+    ['eyes', v => ({ one: 'has only one eye', three: 'has three eyes', glasses: 'wears glasses' })[v], v => ({ one: 'has more than one eye', three: 'does not have three eyes', glasses: 'has no glasses' })[v]]
   ];
   function clueClub(L) {
     const n = by(L, [3, 4, 5, 6, 8, 9, 10]), want = by(L, [1, 2, 2, 2, 3, 3, 4]), nots = by(L, [0, 0, 1, 1, 1, 2, 3]);
     for (;;) {
-      const all = motes(n), t = all[0], f = sample(FACTS, want);
+      const all = motes(n), t = all[0], f = sample(FACTS.filter(x => x[1](t[x[0]])), want);
       const clues = f.map((x, i) => {
-        if (i < nots) { const v = pick(MOTE[x[0]].filter(z => z !== t[x[0]])); return { test: m => m[x[0]] !== v, say: x[2](v) }; }
+        if (i < nots) { const v = pick(MOTE[x[0]].filter(z => z !== t[x[0]] && x[1](z))); return { test: m => m[x[0]] !== v, say: x[2](v) }; }
         return { test: m => m[x[0]] === t[x[0]], say: x[1](t[x[0]]) };
       });
       const left = c => all.filter(m => c.every(k => k.test(m))).length;
@@ -382,7 +385,7 @@
     // Everyone differs in color, body or top, because those always show between the boards.
     const seen = new Set([look(t)]), others = [];
     while (others.length < n - 1) {
-      const m = newMote({ feet: t.feet, side: t.side });
+      const m = newMote({ feet: t.feet, side: t.side, eyes: t.eyes, mouth: t.mouth });
       if (L >= 4) m.color = t.color;
       if (L <= 2 && (m.color === t.color || m.body === t.body)) continue;
       if (!seen.has(look(m))) { seen.add(look(m)); others.push(m); }

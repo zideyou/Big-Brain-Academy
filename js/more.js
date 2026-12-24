@@ -424,6 +424,6 @@
   add('picture', 'shadow', 'Shadow Show', 5, 'Motes make shadows that grow, shrink and overlap. Look at the outlines and tap who is making them.', shadowShow);
   add('picture', 'track', 'Track Layer', 9, 'The track has gaps. Tap the right piece for the yellow gap before the train gets there.', trackLayer);
   add('picture', 'spin', 'Spin Table', 6, 'Picture the blocks from where the red arrow points. Tap the matching view.', spinTable);
-  function moteShuffleIcon() { return at(0, 0, 100, A.moteIn({ body: 'round', color: 'green', top: 'horns', side: 'arms', feet: 'boots' })) + `<path d="M118 94V48Q118 10 158 10T198 48V94Z" fill="#8FA3C2" ${S}/>`; }
+  function moteShuffleIcon() { return at(0, 0, 100, A.moteIn({ body: 'round', color: 'green', top: 'horns', side: 'arms', feet: 'boots', eyes: 'cross', mouth: 'fangs' })) + `<path d="M118 94V48Q118 10 158 10T198 48V94Z" fill="#8FA3C2" ${S}/>`; }
   G.GAMES.sort((a, b) => G.SKILLS.findIndex(s => s.id === a.skill) - G.SKILLS.findIndex(s => s.id === b.skill));
 })();

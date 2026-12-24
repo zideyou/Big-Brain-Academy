@@ -32,8 +32,8 @@
     `<g fill="${COLORS[color] || color}" stroke="${INK}" stroke-width="5" stroke-linejoin="round">${SHAPES[name]}</g>`;
   const shape = (name, color, rot) => svg(100, 100, at(0, 0, 100, shapeIn(name, color), rot));
 
-  /* Motes: the little creatures that live in the game. They all have the same face.
-     What makes one different is its outline: body, head, sides and feet. */
+  /* Motes: the little creatures that live in the game. Their faces vary too,
+     but what tells them apart is always the outline (body, head, sides and feet) or the color. */
   const around = (n, r) => Array.from({ length: n }, (_, i) => { const a = 2 * Math.PI * i / n - Math.PI / 2, q = r(i); return `${(50 + q * Math.cos(a)).toFixed(1)} ${(52 + q * Math.sin(a)).toFixed(1)}`; });
   const puffs = around(9, () => 24);
   const BODIES = {
@@ -67,13 +67,40 @@
     tentacles: c => `<path d="M26 66Q26 86 13 88 17 98 29 95 38 91 39 82 40 91 35 97H47Q49 90 50 83 51 90 53 97H65Q60 91 61 82 62 91 71 95 83 98 87 88 74 86 74 66Z" fill="${c}"/>`,
     spring: () => limb('M50 74 62 80 38 86 62 92', '#C9CED8', 9) + '<rect x="32" y="91" width="36" height="7" rx="3" fill="#C9CED8"/>'
   };
-  const FACE = '<circle cx="41" cy="48" r="7.5" fill="#fff"/><circle cx="59" cy="48" r="7.5" fill="#fff"/><g fill="#1B2A41" stroke="none"><circle cx="41" cy="48" r="3.5"/><circle cx="59" cy="48" r="3.5"/></g><path d="M44 62Q50 67 56 62" fill="none"/>';
+  const moteEye = (x, y, r) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#fff"/><circle cx="${x}" cy="${y}" r="${r * 0.47}" fill="${INK}" stroke="none"/>`;
+  const line = d => `<path d="${d}" fill="none"/>`, two = moteEye(41, 48, 7.5) + moteEye(59, 48, 7.5);
+  const EYES = {
+    two: () => two,
+    one: () => moteEye(50, 46, 11),
+    three: () => moteEye(50, 38, 6) + moteEye(40, 50, 6) + moteEye(60, 50, 6),
+    sleepy: c => two + `<path d="M33.5 48A7.5 7.5 0 0 1 48.5 48ZM51.5 48A7.5 7.5 0 0 1 66.5 48Z" fill="${c}"/>`,
+    happy: () => line('M35 50Q41 40 47 50M53 50Q59 40 65 50'),
+    cross: () => two + line('M34 38 46 43M66 38 54 43'),
+    glasses: () => `<rect x="33" y="41" width="15" height="13" rx="3" fill="#fff"/><rect x="52" y="41" width="15" height="13" rx="3" fill="#fff"/>${line('M48 46H52')}<g fill="${INK}" stroke="none"><circle cx="41" cy="48" r="3"/><circle cx="59" cy="48" r="3"/></g>`,
+    wink: () => moteEye(41, 48, 7.5) + line('M53 50Q59 43 65 50'),
+    uneven: () => moteEye(39, 46, 9.5) + moteEye(60, 49, 5.5),
+    stars: () => '<path d="M40.5 39.0L42.9 44.8L49.1 45.2L44.3 49.2L45.8 55.3L40.5 52.0L35.2 55.3L36.7 49.2L31.9 45.2L38.1 44.8ZM59.5 39.0L61.9 44.8L68.1 45.2L63.3 49.2L64.8 55.3L59.5 52.0L54.2 55.3L55.7 49.2L50.9 45.2L57.1 44.8Z" fill="#fff" stroke-width="3"/>'
+  };
+  const open = 'M41 61H59Q58 72 50 72 42 72 41 61Z';
+  const MOUTHS = {
+    smile: line('M43 62Q50 69 57 62'),
+    grin: `<path d="${open}" fill="#fff"/>`,
+    laugh: `<path d="${open}" fill="#7A1F2B"/>`,
+    oh: '<ellipse cx="50" cy="65" rx="4.5" ry="5.5" fill="#7A1F2B"/>',
+    flat: line('M43 64H57'),
+    frown: line('M43 67Q50 60 57 67'),
+    fangs: '<path d="M43 63 45 70 48 63M52 63 55 70 57 63" fill="#fff" stroke-width="3"/>' + line('M40 62H60'),
+    tongue: '<path d="M47 65V69Q47 73 51 73 55 73 55 69V64Z" fill="#FF8FA3" stroke-width="3"/>' + line('M42 62Q50 68 58 62'),
+    cat: line('M40 62Q41 68 45.5 68 50 68 50 62 50 68 54.5 68 59 68 60 62'),
+    wobbly: line('M40 65 45 62 50 67 55 62 60 65'),
+    teeth: '<path d="M45 63H55V71H45Z" fill="#fff" stroke-width="3"/><path d="M50 63V71" stroke-width="2.5"/>' + line('M41 62H59')
+  };
   const moteIn = m => {
     const c = COLORS[m.color] || m.color, top = TOPS[m.top](c), hat = m.top === 'cap';
-    return `<g stroke="${INK}" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">${FEET[m.feet](c)}${SIDES[m.side](c)}${hat ? '' : top}<g fill="${c}">${BODIES[m.body]}</g>${hat ? top : ''}${FACE}</g>`;
+    return `<g stroke="${INK}" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">${FEET[m.feet](c)}${SIDES[m.side](c)}${hat ? '' : top}<g fill="${c}">${BODIES[m.body]}</g>${hat ? top : ''}${EYES[m.eyes](c)}${MOUTHS[m.mouth]}</g>`;
   };
   const mote = m => svg(100, 100, moteIn(m));
-  const MOTE = { body: Object.keys(BODIES), color: COLOR_NAMES, top: Object.keys(TOPS), side: Object.keys(SIDES), feet: Object.keys(FEET) };
+  const MOTE = { body: Object.keys(BODIES), color: COLOR_NAMES, top: Object.keys(TOPS), side: Object.keys(SIDES), feet: Object.keys(FEET), eyes: Object.keys(EYES), mouth: Object.keys(MOUTHS) };
 
   const fishIn = (color, striped) =>
     `<g stroke="${INK}" stroke-width="4" stroke-linejoin="round"><path d="M30 50 6 26V74Z" fill="${COLORS[color]}"/><ellipse cx="57" cy="50" rx="35" ry="24" fill="${COLORS[color]}"/>${striped ? '<path d="M44 30V70M57 27V73" stroke="#fff" stroke-width="7"/>' : ''}<circle cx="76" cy="45" r="4" fill="${INK}" stroke="none"/></g>`;
