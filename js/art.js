@@ -32,36 +32,48 @@
     `<g fill="${COLORS[color] || color}" stroke="${INK}" stroke-width="5" stroke-linejoin="round">${SHAPES[name]}</g>`;
   const shape = (name, color, rot) => svg(100, 100, at(0, 0, 100, shapeIn(name, color), rot));
 
-  /* Motes: the little creatures that live in the game. */
+  /* Motes: the little creatures that live in the game. They all have the same face.
+     What makes one different is its outline: body, head, sides and feet. */
+  const around = (n, r) => Array.from({ length: n }, (_, i) => { const a = 2 * Math.PI * i / n - Math.PI / 2, q = r(i); return `${(50 + q * Math.cos(a)).toFixed(1)} ${(52 + q * Math.sin(a)).toFixed(1)}`; });
+  const puffs = around(9, () => 24);
   const BODIES = {
-    round: '<ellipse cx="50" cy="58" rx="35" ry="33"/>',
-    tall: '<rect x="25" y="22" width="50" height="69" rx="25"/>',
-    block: '<rect x="16" y="28" width="68" height="62" rx="13"/>',
-    cone: '<path d="M50 20C58 20 88 78 84 86 80 93 20 93 16 86 12 78 42 20 50 20Z"/>'
+    round: '<ellipse cx="50" cy="52" rx="28" ry="27"/>',
+    tall: '<rect x="30" y="22" width="40" height="59" rx="20"/>',
+    block: '<rect x="23" y="27" width="54" height="51" rx="9"/>',
+    cone: '<path d="M50 20C57 20 83 70 80 77 77 82 23 82 20 77 17 70 43 20 50 20Z"/>',
+    fluffy: `<path d="M${puffs[0]}${puffs.slice(1).concat(puffs[0]).map(p => `A9.5 9.5 0 0 1 ${p}`).join('')}Z"/>`,
+    spiky: `<path d="M${around(22, i => i % 2 ? 24 : 32).join('L')}Z"/>`
   };
+  const both = s => s + `<g transform="translate(100 0) scale(-1 1)">${s}</g>`; // the same on the left and on the right
+  const limb = (d, c, w) => `<path d="${d}" fill="none" stroke-width="${w || 13}"/><path d="${d}" fill="none" stroke="${c}" stroke-width="${(w || 13) - 7}"/>`;
   const TOPS = {
-    bare: '',
-    horns: '<path d="M34 32 22 8 46 26ZM66 32 78 8 54 26Z" fill="#fff"/>',
-    leaf: '<path d="M50 28V16M50 17C36 18 32 8 33 3 45 3 51 8 50 17ZM50 17C64 18 68 8 67 3 55 3 49 8 50 17Z" fill="#7BD389"/>',
-    cap: '<path d="M30 27H70L64 9H36Z" fill="#fff"/><path d="M24 28H76" stroke-width="7"/>'
+    bare: () => '',
+    horns: () => both('<path d="M34 38C18 34 12 18 19 3 25 16 34 20 47 26Z" fill="#fff"/>'),
+    leaf: () => '<path d="M50 30V16M50 17C34 19 28 8 29 2 43 2 51 7 50 17ZM50 17C66 19 72 8 71 2 57 2 49 7 50 17Z" fill="#7BD389"/>',
+    cap: () => '<path d="M34 25V5H66V25Z" fill="#fff"/><path d="M23 27H77" stroke-width="7"/>',
+    antennae: () => both('<path d="M42 32Q40 18 28 12" fill="none"/><circle cx="26" cy="10" r="7" fill="#FFC21A"/>'),
+    ears: c => both(`<ellipse cx="37" cy="19" rx="8.5" ry="17" transform="rotate(-14 37 19)" fill="${c}"/>`),
+    crest: () => '<path d="M27 38 22 14 36 24 41 4 50 20 59 4 64 24 78 14 73 38Z" fill="#FF7A4D"/>'
   };
-  const MARKS = {
-    plain: '',
-    spots: '<g fill="#fff" stroke="none"><circle cx="35" cy="75" r="6"/><circle cx="51" cy="82" r="5"/><circle cx="66" cy="74" r="6"/></g>',
-    stripes: '<path d="M32 73H68M35 82H65" stroke="#fff" stroke-width="5"/>'
+  const SIDES = {
+    arms: c => both(limb('M36 58Q15 60 13 38', c) + `<path d="M13 41C5 41 3 33 5 26L10 31 13 22 17 31 23 27C24 35 21 41 13 41Z" fill="${c}"/>`),
+    wings: () => both('<path d="M38 42 5 20Q9 33 3 45 12 44 14 56 22 53 27 64L40 62Z" fill="#fff"/>'),
+    claws: c => both(limb('M36 62Q17 64 16 48', c, 11) + `<path d="M16 50C3 48 0 32 8 22L14 36 21 21C31 31 29 48 16 50Z" fill="${c}"/>`),
+    fins: c => both(`<path d="M40 36 4 50 15 57 6 72 40 68Z" fill="${c}"/>`)
   };
-  const EYES = {
-    1: '<circle cx="50" cy="48" r="11" fill="#fff"/><circle cx="50" cy="48" r="4.5" fill="#1B2A41" stroke="none"/>',
-    2: '<circle cx="40" cy="48" r="8" fill="#fff"/><circle cx="60" cy="48" r="8" fill="#fff"/><g fill="#1B2A41" stroke="none"><circle cx="40" cy="48" r="3.5"/><circle cx="60" cy="48" r="3.5"/></g>',
-    3: '<circle cx="50" cy="39" r="6.5" fill="#fff"/><circle cx="38" cy="51" r="6.5" fill="#fff"/><circle cx="62" cy="51" r="6.5" fill="#fff"/><g fill="#1B2A41" stroke="none"><circle cx="50" cy="39" r="3"/><circle cx="38" cy="51" r="3"/><circle cx="62" cy="51" r="3"/></g>'
+  const FEET = {
+    boots: () => both('<path d="M34 70H46V95H22Q22 84 34 84Z" fill="#5A6780"/>'),
+    claw: () => both(limb('M39 74V89M39 89 28 95M39 89V96M39 89 48 95', '#FFC21A', 9)),
+    tentacles: c => `<path d="M26 66Q26 86 13 88 17 98 29 95 38 91 39 82 40 91 35 97H47Q49 90 50 83 51 90 53 97H65Q60 91 61 82 62 91 71 95 83 98 87 88 74 86 74 66Z" fill="${c}"/>`,
+    spring: () => limb('M50 74 62 80 38 86 62 92', '#C9CED8', 9) + '<rect x="32" y="91" width="36" height="7" rx="3" fill="#C9CED8"/>'
   };
-  const moteIn = m =>
-    `<g stroke="${INK}" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"><g fill="${COLORS[m.color]}">${BODIES[m.body]}</g>${TOPS[m.top]}${MARKS[m.mark]}${EYES[m.eyes]}<path d="M44 64Q50 69 56 64" fill="none"/></g>`;
+  const FACE = '<circle cx="41" cy="48" r="7.5" fill="#fff"/><circle cx="59" cy="48" r="7.5" fill="#fff"/><g fill="#1B2A41" stroke="none"><circle cx="41" cy="48" r="3.5"/><circle cx="59" cy="48" r="3.5"/></g><path d="M44 62Q50 67 56 62" fill="none"/>';
+  const moteIn = m => {
+    const c = COLORS[m.color] || m.color, top = TOPS[m.top](c), hat = m.top === 'cap';
+    return `<g stroke="${INK}" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">${FEET[m.feet](c)}${SIDES[m.side](c)}${hat ? '' : top}<g fill="${c}">${BODIES[m.body]}</g>${hat ? top : ''}${FACE}</g>`;
+  };
   const mote = m => svg(100, 100, moteIn(m));
-  const MOTE = {
-    body: Object.keys(BODIES), color: COLOR_NAMES, top: Object.keys(TOPS),
-    mark: Object.keys(MARKS), eyes: [1, 2, 3]
-  };
+  const MOTE = { body: Object.keys(BODIES), color: COLOR_NAMES, top: Object.keys(TOPS), side: Object.keys(SIDES), feet: Object.keys(FEET) };
 
   const fishIn = (color, striped) =>
     `<g stroke="${INK}" stroke-width="4" stroke-linejoin="round"><path d="M30 50 6 26V74Z" fill="${COLORS[color]}"/><ellipse cx="57" cy="50" rx="35" ry="24" fill="${COLORS[color]}"/>${striped ? '<path d="M44 30V70M57 27V73" stroke="#fff" stroke-width="7"/>' : ''}<circle cx="76" cy="45" r="4" fill="${INK}" stroke="none"/></g>`;

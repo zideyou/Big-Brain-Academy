@@ -106,13 +106,13 @@
   /* Every level has four answers from one group: different things, but alike in color. Harder levels have smaller squares or a slower zoom. */
   function slowReveal(L) {
     const here = PHOTOS.filter(s => five(s).every(n => ready.has(n))), set = pick(here.length ? here : PHOTOS);
-    const names = sample(five(set), 4), zoom = L >= 3 && Math.random() < 0.5, a = photoIn(names[0]);
+    const names = sample(five(set), 4), zoom = L >= 2 && Math.random() < 0.5, a = photoIn(names[0]);
     let art;
     if (zoom) {
-      const id = uid(), x = ri(32, 68), y = ri(32, 68), z = by(L, [5, 5, 5, 6, 7, 8, 9]), secs = by(L, [7, 7, 7, 9, 11, 13, 15]);
+      const id = uid(), x = ri(32, 68), y = ri(32, 68), z = by(L, [6, 6, 7, 8, 9, 10, 12]), secs = by(L, [9, 10, 12, 14, 16, 18, 20]);
       art = `<style>@keyframes ${id}{from{transform:translate(${50 - x * z}px,${50 - y * z}px) scale(${z})}}</style><g style="animation:${id} ${secs}s linear">${a}</g>`;
     } else {
-      const c = by(L, [4, 5, 6, 8, 10, 12, 14]), secs = by(L, [7, 8, 8, 9, 10, 11, 12]), u = 100 / c, order = shuffle(range(c * c));
+      const c = by(L, [7, 9, 11, 13, 15, 18, 20]), secs = by(L, [10, 11, 13, 15, 17, 19, 20]), u = 100 / c, order = shuffle(range(c * c));
       art = a + order.map((t, i) => `<rect class="peel" style="animation-delay:${(i / (c * c) * secs).toFixed(2)}s" x="${(t % c * u).toFixed(2)}" y="${(Math.floor(t / c) * u).toFixed(2)}" width="${(u + 0.3).toFixed(2)}" height="${(u + 0.3).toFixed(2)}" fill="${(t % c + Math.floor(t / c)) % 2 ? '#3E5C8A' : '#4F709F'}"/>`).join('');
     }
     const o = x => card(photoIn(x));
@@ -326,11 +326,18 @@
   const shade = art => art.replace(/(fill|stroke)="(?!none)[^"]*"/g, '$1="#2A3550"');
   function shadowShow(L) {
     const n = by(L, [3, 4, 4, 5, 5, 6, 6]), k = L >= 4 ? 2 : 1; let all;
-    all = sample(L <= 2 ? ITEM_NAMES : pick(LIKE), n).map(t => A.itemIn(t, pick(COLOR_NAMES))); // harder levels: outlines that are easy to mix up
+    // Easy levels: motes that differ in several places. Harder levels: only one or two parts of the outline change.
+    const base = newMote(), look = m => [m.body, m.top, m.side, m.feet], far = by(L, [4, 3, 3, 2, 2, 1, 1]), who = [base];
+    for (let tries = 0; who.length < n; tries++) {
+      const m = newMote(); if (L >= 5) sample(['body', 'top', 'side', 'feet'], L >= 6 ? 3 : 2).forEach(p => { m[p] = base[p]; });
+      // Never only the body: feet and wings can hide that change in a shadow.
+      if (who.every(w => [m.top, m.side, m.feet].join() !== [w.top, w.side, w.feet].join() && look(w).filter((v, i) => v !== look(m)[i]).length >= Math.min(far, tries > 200 ? 2 : 4, tries > 400 ? 1 : 4))) who.push(m);
+    }
+    all = who.map(A.moteIn);
     const order = shuffle(range(n)), pos = k === 1 ? [90] : [62, 122];
     const casts = pos.map((x, i) => `<g class="sway" style="animation-delay:-${ri(0, 30) / 10}s;animation-duration:${by(L, [5, 4.6, 4.2, 4, 3.6, 3.2, 2.8]) + i}s;transform-origin:${x + 50}px 80px">${at(x, 26, 100, shade(all[i]), L >= 6 ? pick([-20, 20]) : 0)}</g>`).join('');
     const stage = svg(280, 170, `<rect x="4" y="4" width="272" height="150" rx="10" fill="#FFF1B8" ${S}/>${casts}<path d="M0 158H280" ${S} stroke-width="8"/>`);
-    return { ask: k === 1 ? 'What is making this shadow?' : 'Which two things are making these shadows?', kind: k === 1 ? 'pick' : 'set', share: 0.52, stage, opts: order.map(i => card(all[i])), answer: range(n).filter(j => order[j] < k) };
+    return { ask: k === 1 ? 'Who is making this shadow?' : 'Which two motes are making these shadows?', kind: k === 1 ? 'pick' : 'set', share: 0.52, stage, opts: order.map(i => card(all[i])), answer: range(n).filter(j => order[j] < k) };
   }
   /* Track sides: 0 up, 1 right, 2 down, 3 left. A piece joins two sides; '+' is a crossing. */
   const STEP = [[-1, 0], [0, 1], [1, 0], [0, -1]], SIDE = [[50, 0], [100, 50], [50, 100], [0, 50]];
@@ -400,7 +407,7 @@
   add('spot', 'burrow', 'Burrow Pop', 5, 'Everyday things pop up. Tap only the ones that match the picture exactly.', burrowPop, () => svg(100, 100, `<ellipse cx="50" cy="86" rx="44" ry="11" fill="#5B4230"/>${at(16, 12, 68, A.itemIn('teapot', 'blue'))}<path d="M4 82Q50 104 96 82V100H4Z" fill="#8CCB6B"/>`));
   add('spot', 'torch', 'Torch Patrol', 8, 'Drag the torch around the dark room. Tap the animal there is most of.', torchPatrol, () => svg(160, 100, `<rect width="160" height="100" rx="10" fill="#101B33"/><circle cx="80" cy="50" r="42" fill="#FFF1B8"/>${at(52, 20, 56, animalIn('owl'))}`));
   add('spot', 'piece', 'Missing Piece', 5, 'A piece is missing from the picture. Tap the one whose lines and colors join up.', missingPiece);
-  add('spot', 'reveal', 'Slow Reveal', 6, 'A photo appears little by little. Tap the same photo as soon as you know which one it is.', slowReveal, () => svg(100, 100, photoIn('blackwhite-2') + '<rect width="50" height="50" fill="#4F709F"/><rect x="50" y="50" width="50" height="50" fill="#4F709F"/>'));
+  add('spot', 'reveal', 'Slow Reveal', 8, 'A photo appears little by little. Tap the same photo as soon as you know which one it is.', slowReveal, () => svg(100, 100, photoIn('blackwhite-2') + '<rect width="50" height="50" fill="#4F709F"/><rect x="50" y="50" width="50" height="50" fill="#4F709F"/>'));
   add('remember', 'glance', 'Quick Glance', 6, 'A row flashes up and disappears. Tap it back in the same order.', quickGlance, () => svg(260, 100, ['7', '2', '9'].map((x, i) => text(50 + i * 80, 53, 84, x)).join('')));
   add('remember', 'facedown', 'Face Down', 9, 'Remember the cards. When they turn over, flip only the ones you are asked for.', faceDown, () => svg(210, 100, at(0, 0, 100, animalIn('cat')) + `<rect x="116" y="8" width="84" height="84" rx="14" fill="#7C5BD1" ${S}/><circle cx="158" cy="50" r="18" fill="#FFC21A" ${S}/>`));
   add('remember', 'parade', 'Backwards Parade', 7, 'Animals pass by one at a time. Tap them back from last to first.', backwardsParade, () => svg(320, 100, ['mouse', 'pig', 'frog'].map((x, i) => at(i * 108, 0, 100, animalIn(x))).join('')));
@@ -414,9 +421,9 @@
   add('count', 'clock', 'Set the Clock', 9, 'Drag the hands, or use the arrows, until the clock shows the right time.', setTheClock);
   add('count', 'balloons', 'Low to High', 7, 'Pop the balloons in order, from the lowest number to the highest.', lowToHigh, () => svg(210, 100, [['red', 3], ['blue', 8]].map(([c, v], i) => `<ellipse cx="${50 + i * 110}" cy="50" rx="42" ry="45" fill="${COLORS[c]}" ${S}/>` + text(50 + i * 110, 53, 54, v, '#fff')).join('')));
   add('picture', 'together', 'Piece Together', 8, 'Picture the pieces joined up. Tap the ones that build the dark shape.', pieceTogether);
-  add('picture', 'shadow', 'Shadow Show', 5, 'Everyday things make shadows that grow, shrink and overlap. Tap what is making them.', shadowShow);
+  add('picture', 'shadow', 'Shadow Show', 5, 'Motes make shadows that grow, shrink and overlap. Look at the outlines and tap who is making them.', shadowShow);
   add('picture', 'track', 'Track Layer', 9, 'The track has gaps. Tap the right piece for the yellow gap before the train gets there.', trackLayer);
   add('picture', 'spin', 'Spin Table', 6, 'Picture the blocks from where the red arrow points. Tap the matching view.', spinTable);
-  function moteShuffleIcon() { return at(0, 0, 100, A.moteIn({ body: 'round', color: 'green', top: 'horns', mark: 'plain', eyes: 1 })) + `<path d="M118 94V48Q118 10 158 10T198 48V94Z" fill="#8FA3C2" ${S}/>`; }
+  function moteShuffleIcon() { return at(0, 0, 100, A.moteIn({ body: 'round', color: 'green', top: 'horns', side: 'arms', feet: 'boots' })) + `<path d="M118 94V48Q118 10 158 10T198 48V94Z" fill="#8FA3C2" ${S}/>`; }
   G.GAMES.sort((a, b) => G.SKILLS.findIndex(s => s.id === a.skill) - G.SKILLS.findIndex(s => s.id === b.skill));
 })();

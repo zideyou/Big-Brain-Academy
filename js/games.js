@@ -37,9 +37,9 @@
   }
 
   const newMote = fix => Object.assign({
-    body: pick(MOTE.body), color: pick(MOTE.color), top: pick(MOTE.top), mark: pick(MOTE.mark), eyes: pick(MOTE.eyes)
+    body: pick(MOTE.body), color: pick(MOTE.color), top: pick(MOTE.top), side: pick(MOTE.side), feet: pick(MOTE.feet)
   }, fix);
-  const key = m => [m.body, m.color, m.top, m.mark, m.eyes].join();
+  const key = m => [m.body, m.color, m.top, m.side, m.feet].join();
   function motes(n, fix, taken) {
     const seen = new Set((taken || []).map(key)), out = [];
     while (out.length < n) { const m = newMote(fix); if (!seen.has(key(m))) { seen.add(key(m)); out.push(m); } }
@@ -56,7 +56,7 @@
     const base = newMote();
     let odd;
     if (L <= 2) odd = Object.assign(changed(base, ['color']), { body: pick(MOTE.body.filter(b => b !== base.body)) });
-    else odd = changed(base, by(L, [0, 0, ['color', 'body'], ['body', 'top'], ['top', 'mark'], ['mark', 'eyes'], ['eyes', 'mark']]));
+    else odd = changed(base, by(L, [0, 0, ['color', 'body'], ['body', 'top'], ['top', 'side'], ['side', 'feet'], ['feet', 'side']]));
     return choice({ ask: 'Tap the one that is different' }, A.mote(odd), range(n - 1).map(() => A.mote(base)));
   }
   function twinHunt(L) {
@@ -157,9 +157,9 @@
   }
   const FACTS = [
     ['color', v => `is ${v}`, v => `is not ${v}`],
-    ['mark', v => v === 'plain' ? 'has no pattern' : `has ${v}`, v => v === 'plain' ? 'has a pattern' : `has no ${v}`],
-    ['top', v => ({ bare: 'has nothing on its head', horns: 'has horns', leaf: 'has a leaf on top', cap: 'wears a cap' })[v], v => ({ bare: 'has something on its head', horns: 'has no horns', leaf: 'has no leaf', cap: 'has no cap' })[v]],
-    ['eyes', v => `has ${['', 'one eye', 'two eyes', 'three eyes'][v]}`, v => `does not have ${['', 'one eye', 'two eyes', 'three eyes'][v]}`]
+    ['side', v => v === 'arms' ? 'has hands' : `has ${v}`, v => v === 'arms' ? 'has no hands' : `has no ${v}`],
+    ['top', v => ({ bare: 'has nothing on its head', horns: 'has horns', leaf: 'has a leaf on top', cap: 'wears a hat', antennae: 'has two antennae', ears: 'has long ears', crest: 'has spiky hair' })[v], v => ({ bare: 'has something on its head', horns: 'has no horns', leaf: 'has no leaf', cap: 'has no hat', antennae: 'has no antennae', ears: 'has no long ears', crest: 'has no spiky hair' })[v]],
+    ['feet', v => ({ boots: 'wears boots', claw: 'has bird feet', tentacles: 'has tentacles', spring: 'has a spring' })[v], v => ({ boots: 'has no boots', claw: 'has no bird feet', tentacles: 'has no tentacles', spring: 'has no spring' })[v]]
   ];
   function clueClub(L) {
     const n = by(L, [3, 4, 5, 6, 8, 9, 10]), want = by(L, [1, 2, 2, 2, 3, 3, 4]), nots = by(L, [0, 0, 1, 1, 1, 2, 3]);
@@ -382,7 +382,7 @@
     // Everyone differs in color, body or top, because those always show between the boards.
     const seen = new Set([look(t)]), others = [];
     while (others.length < n - 1) {
-      const m = newMote({ eyes: t.eyes, mark: t.mark });
+      const m = newMote({ feet: t.feet, side: t.side });
       if (L >= 4) m.color = t.color;
       if (L <= 2 && (m.color === t.color || m.body === t.body)) continue;
       if (!seen.has(look(m))) { seen.add(look(m)); others.push(m); }
