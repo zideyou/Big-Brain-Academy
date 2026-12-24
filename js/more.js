@@ -92,19 +92,21 @@
     const wrong = [piece(0, 2), piece(step, 0), piece(-step, 0), piece(step, 2), piece(0, 3)].slice(0, by(L, [2, 3, 3, 3, 4, 5, 5]));
     return choice({ ask: 'Which piece fills the gap?', corner: true, share: 0.5, stage: svg(W, H, `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${scene(0)}</svg><rect x="${x}" y="${y}" width="${s}" height="${s}" fill="#fff" stroke="${INK}" stroke-width="3" stroke-dasharray="7 5"/>${text(x + s / 2, y + s / 2 + 1, 30, '?')}`) }, piece(0, 0), wrong);
   }
-  /* Photos, five in each group (photos/CREDITS.md says who took them). Later rows look more and more alike. */
-  const PHOTOS = [['cats', 'farm', 'small', 'big', 'birds', 'fruit', 'food', 'bugs', 'wheels'],
-    ['dogs', 'kittens', 'horses', 'taxis', 'owls', 'teapots', 'butterflies', 'burgers'],
-    ['rings', 'slices', 'round', 'roses', 'sunflowers', 'starfish', 'snails', 'pandas', 'redpandas', 'clocks', 'violins']];
-  const PHOTO_NAMES = [].concat(...PHOTOS).flatMap(s => range(5).map(i => `${s}-${i + 1}`)), ready = new Set(), kept = [];
+  /* Photos, five in each group (photos/CREDITS.md says who took them). A group is one category in one color, such as red fruit or white animals. */
+  const PHOTOS = ['tananimals', 'whiteanimals', 'grayanimals', 'grayfur', 'orangefur', 'blackwhite', 'spotted', 'blackbirds', 'brownbirds',
+    'redfruit', 'orangefruit', 'greenfruit', 'yellowfruit', 'redslices', 'baked', 'buns', 'chocolate', 'yellowwheels',
+    'redwheels', 'bluewheels', 'whitewheels', 'blackwheels', 'greenwheels', 'brownmusic', 'goldmusic', 'whitekitchen', 'flowerpots',
+    'lights', 'blackbugs', 'stripedbugs', 'greenbugs', 'redbugs', 'yellowflowers', 'redflowers', 'whiteflowers', 'purpleflowers',
+    'bluesea', 'orangesea'];
+  const five = s => range(5).map(i => `${s}-${i + 1}`), ready = new Set(), kept = [];
   const photoAt = n => (window.PhotoData || {})[n] || `photos/${n}.jpg`; // the one-file copy carries its photos inside
   const photoIn = n => `<image href="${photoAt(n)}" width="100" height="100"/>`;
   /* Fetches the photos one after another, so that they are there when Slow Reveal needs them. */
-  G.loadPhotos = () => { const left = shuffle(PHOTOS).flatMap(row => shuffle(row)).flatMap(s => range(5).map(i => `${s}-${i + 1}`)); const next = () => { const n = left.shift(); if (!n) return; const p = new Image(); p.onload = () => { ready.add(n); next(); }; p.onerror = next; p.src = photoAt(n); kept.push(p); }; next(); next(); next(); };
-  /* Every level has four answers that look alike. Harder levels have smaller squares or a slower zoom. */
+  G.loadPhotos = () => { const left = shuffle(PHOTOS).flatMap(five); const next = () => { const n = left.shift(); if (!n) return; const p = new Image(); p.onload = () => { ready.add(n); next(); }; p.onerror = next; p.src = photoAt(n); kept.push(p); }; next(); next(); next(); };
+  /* Every level has four answers from one group: different things, but alike in color. Harder levels have smaller squares or a slower zoom. */
   function slowReveal(L) {
-    const row = by(L, [PHOTOS[0], PHOTOS[0], PHOTOS[0].concat(PHOTOS[1]), PHOTOS[1], PHOTOS[1].concat(PHOTOS[2]), PHOTOS[2], PHOTOS[2]]), here = row.filter(s => range(5).every(i => ready.has(`${s}-${i + 1}`))), set = pick(here.length ? here : row);
-    const names = sample(range(5), 4).map(i => `${set}-${i + 1}`), zoom = L >= 3 && Math.random() < 0.5, a = photoIn(names[0]);
+    const here = PHOTOS.filter(s => five(s).every(n => ready.has(n))), set = pick(here.length ? here : PHOTOS);
+    const names = sample(five(set), 4), zoom = L >= 3 && Math.random() < 0.5, a = photoIn(names[0]);
     let art;
     if (zoom) {
       const id = uid(), x = ri(32, 68), y = ri(32, 68), z = by(L, [5, 5, 5, 6, 7, 8, 9]), secs = by(L, [7, 7, 7, 9, 11, 13, 15]);
@@ -398,7 +400,7 @@
   add('spot', 'burrow', 'Burrow Pop', 5, 'Everyday things pop up. Tap only the ones that match the picture exactly.', burrowPop, () => svg(100, 100, `<ellipse cx="50" cy="86" rx="44" ry="11" fill="#5B4230"/>${at(16, 12, 68, A.itemIn('teapot', 'blue'))}<path d="M4 82Q50 104 96 82V100H4Z" fill="#8CCB6B"/>`));
   add('spot', 'torch', 'Torch Patrol', 8, 'Drag the torch around the dark room. Tap the animal there is most of.', torchPatrol, () => svg(160, 100, `<rect width="160" height="100" rx="10" fill="#101B33"/><circle cx="80" cy="50" r="42" fill="#FFF1B8"/>${at(52, 20, 56, animalIn('owl'))}`));
   add('spot', 'piece', 'Missing Piece', 5, 'A piece is missing from the picture. Tap the one whose lines and colors join up.', missingPiece);
-  add('spot', 'reveal', 'Slow Reveal', 6, 'A photo appears little by little. Tap the same photo as soon as you know which one it is.', slowReveal, () => svg(100, 100, photoIn('pandas-3') + '<rect width="50" height="50" fill="#4F709F"/><rect x="50" y="50" width="50" height="50" fill="#4F709F"/>'));
+  add('spot', 'reveal', 'Slow Reveal', 6, 'A photo appears little by little. Tap the same photo as soon as you know which one it is.', slowReveal, () => svg(100, 100, photoIn('blackwhite-2') + '<rect width="50" height="50" fill="#4F709F"/><rect x="50" y="50" width="50" height="50" fill="#4F709F"/>'));
   add('remember', 'glance', 'Quick Glance', 6, 'A row flashes up and disappears. Tap it back in the same order.', quickGlance, () => svg(260, 100, ['7', '2', '9'].map((x, i) => text(50 + i * 80, 53, 84, x)).join('')));
   add('remember', 'facedown', 'Face Down', 9, 'Remember the cards. When they turn over, flip only the ones you are asked for.', faceDown, () => svg(210, 100, at(0, 0, 100, animalIn('cat')) + `<rect x="116" y="8" width="84" height="84" rx="14" fill="#7C5BD1" ${S}/><circle cx="158" cy="50" r="18" fill="#FFC21A" ${S}/>`));
   add('remember', 'parade', 'Backwards Parade', 7, 'Animals pass by one at a time. Tap them back from last to first.', backwardsParade, () => svg(320, 100, ['mouse', 'pig', 'frog'].map((x, i) => at(i * 108, 0, 100, animalIn(x))).join('')));

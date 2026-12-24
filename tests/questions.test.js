@@ -24,7 +24,7 @@ for (const g of Games.GAMES) for (let L = 1; L <= 7; L++) for (let i = 0; i < 40
   if (q.kind === 'set') assert.strictEqual(new Set(q.answer).size, q.answer.length, at);
   made++;
 }
-/* Slow Reveal: four answers from one group at every level, and every photo is in its folder with a credit */
+/* Slow Reveal: four answers of one category and color at every level, and every photo is in its folder with a credit */
 {
   const g = Games.GAMES.find(x => x.id === 'reveal'), seen = new Set(), fs = require('fs'), dir = require('path').join(__dirname, '../photos/');
   for (let L = 1; L <= 7; L++) for (let i = 0; i < 600; i++) {
