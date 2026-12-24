@@ -149,7 +149,7 @@
   function englishField(again) {
     const box = el('div', 'english'), b = button('ghost dark lessons-now', '', () => chooseLessons(again));
     b.textContent = 'Lessons: ' + lessonNames(); b.hidden = !E.on;
-    const note = el('p', 'note', 'Ten of the games, played with words and clues in English.'); note.hidden = !E.on;
+    const note = el('p', 'note', 'Twenty of the games, played in simple English.'); note.hidden = !E.on;
     box.append(chooser('English', [[false, 'Off'], [true, 'On']], E.on, v => { E.on = v; save(); b.hidden = note.hidden = !v; if (again.redraw) again(); }), b, note);
     return box;
   }
@@ -691,12 +691,10 @@
     const race = m.cfg.win === 'goal', max = race ? m.cfg.rounds : Math.max(1, ...m.totals);
     return `<div class="board${race ? ' wins' : ''}">${m.totals.map((t, i) => `<div style="--team:${TEAM[i].color}"><b>${A.esc(m.cfg.names[i])}</b><span><i style="width:${Math.max(2, t / max * 100)}%"></i></span><em>${t}${race ? ' won' : ''} <small>${gained[i]}</small></em></div>`).join('')}</div>`;
   }
-  /* A wheel of ten games, two from each skill. It picks one, and nobody can steer it.
-     The English option has fewer games, so there the wheel holds all of them but the last one played. */
+  /* A wheel of ten games, two from each skill. It picks one, and nobody can steer it. */
   function wheel(m) {
-    const used = [m.game], turn = g => gamesOf(skillOf(g)).indexOf(g);
-    const slots = store.english.on ? games().filter(g => g !== m.game).sort((a, b) => turn(a) - turn(b)).map((g, i) => ({ k: skillOf(g), g, i }))
-      : [0, 1].flatMap(() => SKILLS).map((k, i) => { const g = pick(gamesOf(k).filter(x => !used.includes(x))); used.push(g); return { k, g, i }; });
+    const used = [m.game];
+    const slots = [0, 1].flatMap(() => SKILLS).map((k, i) => { const g = pick(gamesOf(k).filter(x => !used.includes(x))); used.push(g); return { k, g, i }; });
     const n = slots.length, a = 360 / n, at = (deg, r) => [200 + r * Math.sin(deg * Math.PI / 180), 200 - r * Math.cos(deg * Math.PI / 180)].map(v => v.toFixed(1)).join(' ');
     const box = el('div', 'spinner'), disc = el('div', 'disc'), side = el('div', 'verdict'), title = el('h2', '', 'Spin the wheel'), line = el('p', '', 'It picks the next game.');
     disc.innerHTML = `<svg viewBox="0 0 400 420" role="img" aria-label="Spinning wheel"><g class="turning">${slots.map(({ k, g, i }) => `<path d="M200 200L${at((i - 0.5) * a, 190)}A190 190 0 0 1 ${at((i + 0.5) * a, 190)}Z" fill="${k.color}" stroke="${A.INK}" stroke-width="4"/><g transform="rotate(${i * a - 90} 200 200)">${A.text(362, 201, g.name.length > 14 ? 13 : 16, g.name, A.INK, 'end')}</g>`).join('')}</g><circle cx="200" cy="200" r="30" fill="#FFFDF5" stroke="${A.INK}" stroke-width="5"/><path d="M200 34 182 0H218Z" fill="#fff" stroke="${A.INK}" stroke-width="5" stroke-linejoin="round"/></svg>`;

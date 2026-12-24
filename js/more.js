@@ -41,6 +41,7 @@
   };
   const ANIMAL_NAMES = Object.keys(ANIMALS);
   const animalIn = n => `<g ${S}>${ANIMALS[n]}</g>`;
+  Object.assign(G.kit, { ANIMAL_NAMES, animalIn }); // the English games use the animals too
 
   /* ---------- SPOT ---------- */
   function burrowPop(L) {
