@@ -1,7 +1,7 @@
 /* Thunk! question makers.
    make(level) takes a level from 1 to 7 and returns one question:
    { ask, stage?, corner? (true if the top left of an answer matters, so its letter sits beside it), opts:[svg], answer:[indexes], kind:'pick'|'set'|'order'|'do'|'time', cols?,
-     intro?:{ask, art, ms}, flash?:{ms, order} }
+     intro?:{ask, art, ms}, flash?:{ms, order}, reveal? (true if the picture appears little by little, so all of it shows after the answer) }
    'pick'  tap the one answer       'set'  tap every answer, any order
    'order' tap the answers in order  'do' see the hands-on games below */
 (function () {

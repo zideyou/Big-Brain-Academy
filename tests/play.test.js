@@ -150,7 +150,21 @@ const sizes = { board: [1920, 1080], laptop: [1280, 720], phone: [844, 390], tal
     await p.click('.seg:text-is("4")');
     if (await p.locator('text=All together').count()) bad.push('four teams on a monitor should take turns');
   };
-  await Promise.all([...Object.entries(sizes).map(look), race('All together'), race('Take turns'), check(), crowd(), goal(), turns(), step()]);
+  /* Slow Reveal shows the whole picture after a right or wrong answer, and hiding insects and spiders is remembered */
+  const reveal = async () => {
+    const p = await open(), hide = p.locator('.sets .field:last-child .seg').nth(1);
+    await hide.click(); await p.reload(); if (await hide.getAttribute('aria-pressed') !== 'true' || await p.evaluate(() => Games.bugs)) bad.push('hiding insects and spiders should be remembered');
+    await p.click('.m3'); await p.click('.card'); await p.click('.rank'); await p.click('.ready .big'); await p.waitForFunction(() => Thunk.panels()[0].open);
+    for (const [name, zoom] of [['squares', false], ['zoom', true]]) for (const right of [true, false]) {
+      await p.evaluate(zoom => { const x = Thunk.panels()[0]; if (x.job) x.job.dead = true; x.game = Games.GAMES.find(g => g.id === 'reveal'); do x.q = x.game.make(4); while (x.q.stage.includes('class="zoom"') !== zoom); x.taps = []; x.question(); }, zoom);
+      const whole = () => p.evaluate(() => { const s = Thunk.panels()[0].dom.stage, z = s.querySelector('.zoom'); return z ? getComputedStyle(z).transform === 'none' : [...s.querySelectorAll('.peel')].every(r => getComputedStyle(r).opacity === '0'); });
+      await p.waitForTimeout(500); if (await whole()) bad.push(name + ' should start covered'); if (shots) await p.screenshot({ path: `${shots}/reveal-${name}-before.png` });
+      await p.evaluate(right => { const x = Thunk.panels()[0], a = x.q.answer[0]; window.asked = x.q; x.tap(right ? a : (a + 1) % 4); }, right); if (!await whole()) bad.push(name + ' should show the full picture after an answer');
+      await p.waitForTimeout(1500); if (!await p.evaluate(() => Thunk.panels()[0].q === asked)) bad.push(name + ' should leave time to see the picture'); if (shots) await p.screenshot({ path: `${shots}/reveal-${name}-${right ? 'right' : 'wrong'}.png` });
+      await p.waitForFunction(() => Thunk.panels()[0].q !== asked); if (await p.evaluate(() => Thunk.panels()[0].dom.stage.classList.contains('whole'))) bad.push(name + ': the next picture should start covered');
+    }
+  };
+  await Promise.all([...Object.entries(sizes).map(look), race('All together'), race('Take turns'), check(), crowd(), goal(), turns(), step(), reveal()]);
   await b.close();
   if (bad.length) { console.error([...new Set(bad)].join('\n')); process.exit(1); }
   console.log('Everything passed');
