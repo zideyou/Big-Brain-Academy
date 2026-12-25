@@ -300,26 +300,140 @@
     const spin = c => polyArt(c, color, pick(L >= 5 ? [45, 135, 225, 315] : [90, 180, 270]));
     return choice({ ask: 'Which one is this shape, just turned?', stage: polyArt(t, color, 0) }, spin(t), wrong.map(spin));
   }
-  const N = 4, paper = (holes, o) => {
-    o = o || {};
-    const w = o.w || N, h = o.h || N, u = 24, ghost = o.w ? `<rect x="2" y="2" width="${N * u}" height="${N * u}" fill="none" stroke="${INK}" stroke-width="2" stroke-dasharray="6 6"/>` : '';
-    return ghost + `<rect x="2" y="2" width="${w * u}" height="${h * u}" fill="${o.w ? '#FFC21A' : '#FFE08A'}" stroke="${INK}" stroke-width="4"/>` + holes.map(([r, c]) => `<circle cx="${2 + (c + .5) * u}" cy="${2 + (r + .5) * u}" r="7.5" fill="${INK}"/>`).join('');
+  /* ---------- Fold and Poke ----------
+     The sheet is 4 by 4 units with (0, 0) in the middle. A fold [a, b, k] turns over everything where a*x + b*y < k.
+     A way of folding is a list of steps, and the folds of one step happen together. Each one is also turned and flipped at random. */
+  const HALF = [1, 0, 0], ACROSS = [0, 1, 0], DIAGONAL = [1, 1, 0], STRIP = [1, 0, -1], STRIPS = [STRIP, [-1, 0, -1]];
+  const CORNER = [1, 1, -2], TOP_CORNERS = [CORNER, [-1, 1, -2]], FAR_CORNERS = [CORNER, [-1, -1, -2]], ALL_CORNERS = [...TOP_CORNERS, [1, -1, -2], [-1, -1, -2]];
+  const once = [[[HALF]], [[STRIP]], [[CORNER]], [[DIAGONAL]]];
+  const together = [[STRIPS], [TOP_CORNERS], [FAR_CORNERS], [ALL_CORNERS]];
+  const twice = [[[HALF], [ACROSS]], [[HALF], [[1, 0, 1]]], [[HALF], [[-1, 0, -1]]], [[HALF], [[0, 1, -1]]], [[STRIP], [[0, 1, -1]]], [[DIAGONAL], [[1, -1, 0]]]];
+  const tricky = [[[HALF], [DIAGONAL]], [[HALF], [[-1, 1, -2]]], [[HALF], [[1, 1, -1]]], [[DIAGONAL], [[-1, -1, -2]]], [STRIPS, [ACROSS]], [TOP_CORNERS, [HALF]], [FAR_CORNERS, [DIAGONAL]]];
+  const thrice = [[[HALF], [ACROSS], [[1, 0, 1]]], [[HALF], [ACROSS], [[1, -1, 0]]], [[HALF], [ACROSS], [[1, 1, 2]]], [[DIAGONAL], [[1, -1, 0]], [ACROSS]], [ALL_CORNERS, [HALF], [ACROSS]], [STRIPS, [ACROSS], [HALF]], [[HALF], [[0, 1, -1]], [[-1, 0, -1]]]];
+  const FOLDS = [[once[0]], once.slice(0, 3), once.concat(together.slice(0, 2)), together.concat([once[3], twice[3], twice[4]]), twice, tricky.concat([twice[0], twice[5]]), thrice];
+
+  const turned = (n, r, from) => range(n).map(i => { const a = (from || 0) + 2 * Math.PI * i / n, q = typeof r === 'function' ? r(i) : r; return [q * Math.sin(a), -q * Math.cos(a)]; });
+  const SHEETS = { square: [[-2, -2], [2, -2], [2, 2], [-2, 2]], circle: turned(48, 2.1), octagon: turned(8, 2.16, Math.PI / 8) };
+  const SHEET_COLORS = [['#FFE08A', '#FFC21A'], ['#CFE3FF', '#8DBBFF'], ['#FFD3DE', '#F7A3BA'], ['#CDEFD6', '#8FD6A4'], ['#E6D8FA', '#C3A2EE']]; // the front and the back
+  /* Even holes look the same in a mirror. The others turn over with the paper, which shows on harder levels. */
+  const EVEN = {
+    dot: turned(20, 0.32), square: [[-0.28, -0.28], [0.28, -0.28], [0.28, 0.28], [-0.28, 0.28]], diamond: turned(4, 0.4),
+    plus: [[-0.12, -0.36], [0.12, -0.36], [0.12, -0.12], [0.36, -0.12], [0.36, 0.12], [0.12, 0.12], [0.12, 0.36], [-0.12, 0.36], [-0.12, 0.12], [-0.36, 0.12], [-0.36, -0.12], [-0.12, -0.12]],
+    star: turned(32, i => 0.3 + 0.09 * Math.cos(i * Math.PI / 4))
   };
+  const UNEVEN = {
+    triangle: [[0, -0.4], [0.38, 0.32], [-0.38, 0.32]], arrow: [[0, -0.4], [0.38, 0], [0.15, 0], [0.15, 0.4], [-0.15, 0.4], [-0.15, 0], [-0.38, 0]],
+    heart: [[0, 0.4], [-0.36, 0.02], [-0.4, -0.18], [-0.3, -0.34], [-0.13, -0.34], [0, -0.18], [0.13, -0.34], [0.3, -0.34], [0.4, -0.18], [0.36, 0.02]],
+    moon: [[0.1, -0.4], [-0.16, -0.33], [-0.33, -0.13], [-0.33, 0.13], [-0.16, 0.33], [0.1, 0.4], [0.3, 0.33], [0.08, 0.2], [-0.02, 0], [0.08, -0.2], [0.3, -0.33]],
+    flag: [[-0.32, -0.4], [0.36, -0.18], [-0.12, 0.06], [-0.12, 0.4], [-0.32, 0.4]]
+  };
+  const EDGE = 1e-6, ROOM = 0.42,  mapped = (m, p) => [m[0] * p[0] + m[1] * p[1] + m[2], m[3] * p[0] + m[4] * p[1] + m[5]];
+  const after = (m, n) => [m[0] * n[0] + m[1] * n[3], m[0] * n[1] + m[1] * n[4], m[0] * n[2] + m[1] * n[5] + m[2], m[3] * n[0] + m[4] * n[3], m[3] * n[1] + m[4] * n[4], m[3] * n[2] + m[4] * n[5] + m[5]];
+  const mirrorOf = ([a, b, k]) => { const d = a * a + b * b; return [1 - 2 * a * a / d, -2 * a * b / d, 2 * a * k / d, -2 * a * b / d, 1 - 2 * b * b / d, 2 * b * k / d]; };
+  const middle = pts => [0, 1].map(i => pts.reduce((n, p) => n + p[i], 0) / pts.length);
+  const area = pts => Math.abs(pts.reduce((n, p, i) => { const q = pts[(i + 1) % pts.length]; return n + p[0] * q[1] - q[0] * p[1]; }, 0)) / 2;
+  /* The part of a shape where a*x + b*y >= k. */
+  function cut(pts, [a, b, k]) {
+    const out = [], v = p => a * p[0] + b * p[1] - k;
+    pts.forEach((p, i) => { const q = pts[(i + 1) % pts.length], s = v(p), t = v(q); if (s >= -EDGE) out.push(p); if (s < -EDGE && t > EDGE || s > EDGE && t < -EDGE) out.push([0, 1].map(j => p[j] + (q[j] - p[j]) * s / (s - t))); });
+    return out.length > 2 ? out : [];
+  }
+  /* The sides of a layer as cuts that keep the inside, with length 1 so that they also give distances. */
+  function sidesOf(pts) {
+    const c = middle(pts), out = [];
+    pts.forEach((p, i) => { const q = pts[(i + 1) % pts.length], len = Math.hypot(q[0] - p[0], q[1] - p[1]); if (len < EDGE) return; let a = (p[1] - q[1]) / len, b = (q[0] - p[0]) / len; if (a * (c[0] - p[0]) + b * (c[1] - p[1]) < 0) { a = -a; b = -b; } out.push([a, b, a * p[0] + b * p[1]]); });
+    return out;
+  }
+  /* Layers lie from the bottom to the top. home leads from where a layer is now to its place on the open sheet. */
+  function foldOver(layers, f) {
+    const m = mirrorOf(f), stay = [], move = [];
+    layers.forEach(l => {
+      const a = cut(l.pts, f), b = cut(l.pts, f.map(x => -x));
+      if (a.length) stay.push({ pts: a, home: l.home, back: l.back }); if (b.length) move.unshift({ pts: b.map(p => mapped(m, p)), home: after(l.home, m), back: !l.back });
+    });
+    return stay.concat(move);
+  }
+  /* Where a poke goes through the pile: as seen on the folded paper, and on the open sheet. */
+  const through = (layers, hole) => layers.map(l => ({ l, pts: sidesOf(l.pts).reduce((p, s) => p.length ? cut(p, s) : p, hole) })).filter(x => x.pts.length);
+  const opened = (layers, holes) => [].concat(...holes.map(h => through(layers, h).map(x => x.pts.map(p => mapped(x.l.home, p)))));
+  const moved = (pts, [x, y]) => pts.map(p => [p[0] + x, p[1] + y]);
+  /* Which points of a fine grid are holes, to tell whether two sheets really look different. */
+  function dots(holes) {
+    const out = new Set();
+    holes.forEach(h => {
+      const xs = h.map(p => p[0]), ys = h.map(p => p[1]);
+      for (let i = Math.ceil(Math.min(...xs) * 10); i <= Math.max(...xs) * 10; i++) for (let j = Math.ceil(Math.min(...ys) * 10); j <= Math.max(...ys) * 10; j++) {
+        const x = i / 10 + 0.003, y = j / 10 + 0.002; let inside = false;
+        h.forEach((p, n) => { const q = h[(n + 1) % h.length]; if (p[1] > y !== q[1] > y && x < (q[0] - p[0]) * (y - p[1]) / (q[1] - p[1]) + p[0]) inside = !inside; });
+        if (inside) out.add(i * 100 + j);
+      }
+    });
+    return out;
+  }
+  const unlike = (a, b) => { let n = 0; a.forEach(x => { if (!b.has(x)) n++; }); b.forEach(x => { if (!a.has(x)) n++; }); return n; };
+
+  const path = pts => 'M' + pts.map(p => p.map(v => +(50 + v * 23).toFixed(1)).join(' ')).join('L') + 'Z';
+  const punched = holes => `<path d="${holes.map(path).join('')}" fill="${INK}" stroke="${INK}" stroke-width=".8"/>`;
+  const sheetArt = (pts, fill) => `<path d="${path(pts)}" fill="${fill}" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/>`;
+  /* The crease as a dashed line, and an arrow from the part that turns over to where it lands. */
+  function foldMark(layers, f) {
+    const m = mirrorOf(f), over = layers.map(l => cut(l.pts, f.map(x => -x))).filter(p => p.length), d = Math.hypot(f[0], f[1]), along = p => p[1] * f[0] - p[0] * f[1];
+    const ends = [].concat(...over).filter(p => Math.abs(f[0] * p[0] + f[1] * p[1] - f[2]) < 1e-4).sort((p, q) => along(p) - along(q));
+    let a = middle(over.reduce((x, y) => area(y) > area(x) ? y : x)); const far = (f[2] - f[0] * a[0] - f[1] * a[1]) / d, short = Math.max(0, 0.45 - far); // a short arrow would be hard to see
+    a = [a[0] - short * f[0] / d, a[1] - short * f[1] / d];
+    const b = mapped(m, a), px = p => p.map(v => 50 + v * 23), [A1, B1] = [px(a), px(b)], len = Math.hypot(B1[0] - A1[0], B1[1] - A1[1]), u = [(B1[0] - A1[0]) / len, (B1[1] - A1[1]) / len], side = [u[1], -u[0]], bend = len * 0.3;
+    const mid = [0, 1].map(i => (A1[i] + B1[i]) / 2 + side[i] * bend * 1.6), t = [B1[0] - mid[0], B1[1] - mid[1]], tl = Math.hypot(...t), v = t.map(x => x / tl), tip = s => [0, 1].map(i => B1[i] - v[i] * 9 + s * [-v[1], v[0]][i] * 7).map(x => x.toFixed(1)).join(' ');
+    const [p, q] = [px(ends[0]), px(ends[ends.length - 1])], n = pt => pt.map(x => x.toFixed(1)).join(' '), arrow = `M${n(A1)}Q${n(mid)} ${n(B1)}M${tip(1)}L${n(B1)}L${tip(-1)}`;
+    return `<path d="M${n(p)}L${n(q)}" stroke="${INK}" stroke-width="3" stroke-dasharray="6 5"/><g fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="${arrow}" stroke="#fff" stroke-width="8"/><path d="${arrow}" stroke="#D93A3A" stroke-width="4"/></g>`;
+  }
+
+  function foldedPaper(L) {
+    const flip = pick([1, -1]), spin = ri(0, 3), turn = ([a, b, k]) => { a *= flip; for (let i = 0; i < spin; i++) [a, b] = [-b, a]; return [a, b, k]; };
+    const steps = pick(FOLDS[L - 1]).map(s => s.map(turn)), sheet = SHEETS[L === 1 || Math.random() < 0.6 ? 'square' : pick(['circle', 'octagon'])];
+    const piles = [[{ pts: sheet, home: [1, 0, 0, 0, 1, 0], back: false }]]; steps.forEach(s => piles.push(s.reduce(foldOver, piles[piles.length - 1])));
+    /* where it can be poked: well inside every layer, or right on a crease, which opens into a whole hole */
+    const pile = piles[steps.length], rim = sidesOf(sheet), gap = (sides, p) => Math.min(...sides.map(s => s[0] * p[0] + s[1] * p[1] - s[2])), piled = pile.map(l => [l, sidesOf(l.pts)]), inside = [], onCrease = [];
+    for (let x = -2; x <= 2; x += 0.5) for (let y = -2; y <= 2; y += 0.5) {
+      const near = piled.map(([l, s]) => [gap(s, [x, y]), s, l]).filter(n => n[0] > -ROOM); if (!near.length) continue;
+      if (x % 1 && y % 1 && near.every(n => n[0] >= ROOM)) inside.push({ p: [x, y], deep: near.length });
+      else if (near.every(n => Math.abs(n[0]) < EDGE && n[1].filter(s => s[0] * x + s[1] * y - s[2] < ROOM).length === 1 && gap(rim, mapped(n[2].home, [x, y])) >= ROOM)) onCrease.push({ p: [x, y], deep: near.length, crease: true });
+    }
+    return { steps, sheet, piles, pile, inside, onCrease };
+  }
   function foldAndPoke(L) {
-    const twice = L >= 5, side = twice ? null : L === 1 ? 'v' : pick(['v', 'h']), num = by(L, [1, 1, 2, 3, 1, 2, 3]);
-    const w = twice || side === 'v' ? 2 : 4, h = twice || side === 'h' ? 2 : 4;
-    const spots = sample([].concat(...range(h).map(r => range(w).map(c => [r, c]))), num);
-    const open = (sp, mirror) => { let o = sp.slice(); if (w === 2) o = o.concat(o.map(([r, c]) => [r, mirror ? 3 - c : c + 2])); if (h === 2) o = o.concat(o.map(([r, c]) => [mirror ? 3 - r : r + 2, c])); return o; };
-    const k = o => o.map(x => x.join('')).sort().join(), right = open(spots, true), seen = new Set([k(right)]), wrong = [];
-    const add = o => { if (!seen.has(k(o)) && wrong.length < 3) { seen.add(k(o)); wrong.push(o); } };
-    add(open(spots, false));
-    if (L <= 2) add(spots);
-    while (wrong.length < 3) add(open(sample([].concat(...range(h).map(r => range(w).map(c => [r, c]))), num), Math.random() < 0.6));
-    const line = (w === 2 ? '<path d="M50 -4V104" ' : '') + (w === 2 ? `stroke="${INK}" stroke-width="3" stroke-dasharray="7 6"/>` : '') + (h === 2 ? `<path d="M-4 50H104" stroke="${INK}" stroke-width="3" stroke-dasharray="7 6"/>` : '');
-    const arrow = `<path d="M130 50h44m-14-12 14 12-14 12" fill="none" stroke="${INK}" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>`;
-    const stage = svg(312, 108, `<g transform="translate(6 4)">${paper([])}${line}${arrow}<g transform="translate(200 0)">${paper(spots, { w, h })}</g></g>`);
-    const o = x => svg(100, 100, paper(x));
-    return choice({ ask: 'Fold it, poke it, open it. How does it look?', corner: true, stage }, o(right), wrong.map(o));
+    let q; do q = foldedPaper(L); while (!q.inside.some(s => s.deep > 1)); // a small corner can be too narrow for a hole
+    const { steps, sheet, piles, pile, inside, onCrease } = q, [front, back] = pick(SHEET_COLORS);
+    /* the holes: which kinds, and whether the first one sits on a crease (always an even one, so that it opens into a whole shape) */
+    const even = L <= 2 || Math.random() < (L <= 4 ? 0.55 : 0.35), kinds = even ? EVEN : UNEVEN, names = Object.keys(kinds), one = pick(names), mix = L >= 4 && Math.random() < 0.4;
+    const num = by(L, [1, ri(1, 2), 2, 2, ri(1, 2), 2, ri(1, 2)]), most = 10, crease = L >= 4 && onCrease.length > 0 && Math.random() < 0.4;
+    const wear = range(num).map(i => i === 0 && crease ? EVEN[pick(Object.keys(EVEN))] : kinds[mix ? pick(names) : one]), hole = (s, i) => moved(wear[i], s.p);
+    const apart = list => list.every((a, i) => list.every((b, j) => j <= i || Math.hypot(a.p[0] - b.p[0], a.p[1] - b.p[1]) > 0.9));
+    const choose = () => {
+      for (let i = 0; i < 40; i++) {
+        const spots = sample(inside, num); if (crease) spots[0] = pick(onCrease);
+        if (spots.some(s => s.deep > 1) && apart(spots) && opened(pile, spots.map(hole)).length <= most) return spots;
+      }
+      return [pick(crease ? onCrease : inside.filter(x => x.deep > 1))];
+    };
+    const spots = choose(), holes = spots.map(hole), right = opened(pile, holes), seen = [dots(right)], wrong = [];
+    const add = o => { if (wrong.length > 2 || !o.length) return; const d = dots(o); if (seen.every(s => unlike(s, d) >= 14)) { seen.push(d); wrong.push(o); } };
+    /* wrong answers: holes that did not turn over, a fold that was forgotten, one hole too few, and a poke in another place */
+    const parts = [].concat(...holes.map((h, i) => through(pile, h).map(x => ({ c: mapped(x.l.home, spots[i].p), h, p: spots[i].p, pts: x.pts.map(p => mapped(x.l.home, p)) }))));
+    const slid = () => parts.map(({ c, h, p }) => moved(h, [c[0] - p[0], c[1] - p[1]]));
+    const fewer = () => { const { c } = pick(parts); return parts.filter(x => Math.hypot(x.c[0] - c[0], x.c[1] - c[1]) > 0.1).map(x => x.pts); };
+    const other = () => { const i = ri(0, spots.length - 1), to = spots.map((s, j) => j === i ? pick(s.crease ? onCrease : inside) : s); return apart(to) ? opened(pile, to.map(hole)) : []; };
+    if (L <= 2) add(opened(piles[0], holes));
+    else shuffle([() => opened(piles[steps.length - 1], holes), fewer].concat(even ? [] : slid)).slice(0, 2).forEach(f => add(f()));
+    for (let i = 0; wrong.length < 3 && i < 60; i++) add(i % 2 ? opened(pile, choose().map(hole)) : other());
+    /* very few places to poke: put the same holes anywhere */
+    while (wrong.length < 3) { const to = shuffle(range(16)).map(i => [i % 4 - 1.5, (i >> 2) - 1.5]).filter(p => sheet.length === 4 || Math.hypot(...p) < 2); add(right.length > to.length ? [] : right.map((_, i) => moved(wear[i % holes.length], to[i]))); }
+
+    /* the picture: every step with its creases, then the folded paper with its holes */
+    const gone = `<path d="${path(sheet)}" fill="none" stroke="${INK}" stroke-width="2" stroke-dasharray="5 6" opacity=".55"/>`, pileArt = p => p.map(l => sheetArt(l.pts, l.back ? back : front)).join('');
+    const arrow = `<path d="M108 50h24m-10-9 10 9-10 9" fill="none" stroke="${INK}" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>`;
+    const stage = svg(piles.length * 140 - 32, 108, piles.map((p, i) => `<g transform="translate(${i * 140 + 4} 4)">${i ? gone : ''}${pileArt(p)}${i < steps.length ? steps[i].map(f => foldMark(p, f)).join('') + arrow : punched([].concat(...holes.map(h => through(pile, h).map(x => x.pts))))}</g>`).join(''));
+    const o = x => svg(100, 100, sheetArt(sheet, front) + punched(x));
+    return Object.assign(choice({ ask: 'Fold it, poke it, open it. How does it look?', corner: true, stage }, o(right), wrong.map(o)), { folded: { steps, holes, sheet } });
   }
   const PALE = ['#E5483D', '#FFC21A', '#2FA866', '#3B86F0', '#9259DB'];
   function birdsEye(L) {
@@ -712,7 +826,7 @@
     { id: 'share', skill: 'count', name: 'Fair Share', pace: 8, how: 'Tap a snack to move it to the other plate. Make both totals equal.', make: fairShare },
     { id: 'bus', skill: 'count', name: 'Bus Stop', pace: 6, how: 'Read the clock and the bus times. Work out which bus is next, or how long to wait.', make: busStop },
     { id: 'turned', skill: 'picture', name: 'Same But Turned', pace: 5, how: 'Find the same shape after a turn. Look out for mirror images.', make: sameButTurned },
-    { id: 'fold', skill: 'picture', name: 'Fold and Poke', pace: 5, how: 'The paper is folded, then poked. Picture it opened out again.', make: foldAndPoke },
+    { id: 'fold', skill: 'picture', name: 'Fold and Poke', pace: 7, how: 'Follow the red arrows to fold the paper. It gets poked. Picture it opened out again.', make: foldAndPoke },
     { id: 'bird', skill: 'picture', name: 'Bird’s-Eye View', pace: 5.5, how: 'Picture the blocks from straight above and tap the matching view.', make: birdsEye },
     { id: 'robot', skill: 'picture', name: 'Robot Route', pace: 5.5, how: 'Follow the arrows in your head. Tap the square where the robot stops.', make: robotRoute },
     { id: 'lake', skill: 'picture', name: 'Mirror Lake', pace: 5, how: 'Picture the pattern upside down in the water. Tap its reflection.', make: mirrorLake },
