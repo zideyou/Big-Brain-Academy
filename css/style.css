@@ -33,7 +33,7 @@ h1, h2 { line-height: 1.05; font-weight: 800; }
 .mode:hover { filter: brightness(1.06); } .mode:active { transform: scale(.98); }
 .m1 { background: #FF7A4D; } .m2 { background: #2CC5A5; } .m3 { background: #6AA8FF; }
 
-.where { justify-content: center; margin-top: 1vmin; } .tip { text-align: center; font-size: .95em; }
+.sets { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 calc(var(--gap) * 2.5); flex: none; } .where { justify-content: center; margin-top: 1vmin; } .tip { text-align: center; font-size: .95em; }
 .field .label { font-weight: 700; margin-bottom: .3em; }
 .segs { display: flex; flex-wrap: wrap; gap: 6px; }
 .seg { min-height: 44px; min-width: 48px; padding: .35em .9em; border-radius: 12px; background: #E9E2CC; color: var(--ink); font-weight: 650; }
@@ -102,6 +102,7 @@ body.paused .fuse, body.paused .play svg * { animation-play-state: paused; } bod
 .burrow .popper { transform: translateY(104px); transition: transform .22s; } .burrow .up .popper, .burrow .show .popper { transform: none; }
 .roam { animation: roam 3.2s ease-in-out infinite alternate; } @keyframes roam { from { transform: translate(-7px, 3px); } to { transform: translate(7px, -3px); } }
 .peel { animation: peel .4s forwards; } @keyframes peel { to { opacity: 0; } }
+.whole .peel { animation: none; opacity: 0; } .whole .zoom { animation: none !important; } /* answered: the full picture */
 .cameo { opacity: 0; animation: cameo linear; } @keyframes cameo { 0% { opacity: 0; } 8%, 85% { opacity: 1; } 100% { opacity: 0; } }
 .lid { animation: lid .5s both; } @keyframes lid { from { transform: translateY(-150px); opacity: 0; } }
 .sway { animation: sway 4s ease-in-out infinite alternate; } @keyframes sway { from { transform: translateX(-16px) scale(.72); } to { transform: translateX(16px) scale(1.12); } }

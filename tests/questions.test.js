@@ -31,6 +31,10 @@ for (const g of Games.GAMES) for (let L = 1; L <= 7; L++) for (let i = 0; i < 40
     const q = g.make(L), names = q.opts.map(o => o.match(/photos\/([\w-]+)\.jpg/)[1]); names.forEach(n => seen.add(n));
     assert.strictEqual(new Set(names).size, 4); assert.strictEqual(new Set(names.map(n => n.split('-')[0])).size, 1); assert(q.stage.includes(`photos/${names[q.answer[0]]}.jpg`));
   }
+  /* with insects and spiders hidden, none of their photos come up, and everything else still does */
+  const buggy = n => n.includes('bugs-') || n === 'whitekitchen-1', rest = new Set(); Games.bugs = false;
+  for (let L = 1; L <= 7; L++) for (let i = 0; i < 600; i++) { const names = g.make(L).opts.map(o => o.match(/photos\/([\w-]+)\.jpg/)[1]); assert.strictEqual(new Set(names).size, 4); names.forEach(n => { assert(!buggy(n), n + ' should be hidden'); rest.add(n); }); }
+  Games.bugs = true; assert.deepStrictEqual([...rest].sort(), [...seen].filter(n => !buggy(n)).sort());
   const files = fs.readdirSync(dir).filter(f => f.endsWith('.jpg')), credits = fs.readFileSync(dir + 'CREDITS.md', 'utf8');
   assert.deepStrictEqual([...seen].map(n => n + '.jpg').sort(), files.sort()); files.forEach(f => assert(credits.includes(`| ${f} | [`), f + ' has no credit'));
 }

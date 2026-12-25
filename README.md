@@ -62,6 +62,10 @@ Switch **English** on in Team Race, Brain Check or Practice. The rules stay the 
 
 Set the Clock and the last five use everyday English (times, directions, numbers and places), so they do not use the lessons. Under **My lists** you can write your own list, or copy the chosen lessons and change them. These lists stay on that device.
 
+## Insects and spiders
+
+Slow Reveal has some close-up photos of insects and spiders. On the first screen, set **Insects and spiders** to **Hide** to leave them out. The choice is saved on that device. Words such as "spider" stay in the English lessons, because they are only text.
+
 ## Difficulty
 
 | Egg | Hatchling | Fledgling | Flyer | Swift | Hawk | Phoenix |

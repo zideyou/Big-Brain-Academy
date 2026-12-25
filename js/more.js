@@ -99,24 +99,28 @@
     'lights', 'blackbugs', 'stripedbugs', 'greenbugs', 'redbugs', 'yellowflowers', 'redflowers', 'whiteflowers', 'purpleflowers',
     'bluesea', 'orangesea'];
   const five = s => range(5).map(i => `${s}-${i + 1}`), ready = new Set(), kept = [];
+  /* Photos with an insect or spider in them, left out while G.bugs is false. One of the white kitchen photos is a mug with a butterfly drawn on it. */
+  const BUGS = /bugs-|^whitekitchen-1$/;
+  G.bugs = true;
+  const photosOf = s => five(s).filter(n => G.bugs || !BUGS.test(n));
   const photoAt = n => (window.PhotoData || {})[n] || `photos/${n}.jpg`; // the one-file copy carries its photos inside
   const photoIn = n => `<image href="${photoAt(n)}" width="100" height="100"/>`;
   /* Fetches the photos one after another, so that they are there when Slow Reveal needs them. */
   G.loadPhotos = () => { const left = shuffle(PHOTOS).flatMap(five); const next = () => { const n = left.shift(); if (!n) return; const p = new Image(); p.onload = () => { ready.add(n); next(); }; p.onerror = next; p.src = photoAt(n); kept.push(p); }; next(); next(); next(); };
   /* Every level has four answers from one group: different things, but alike in color. Harder levels have smaller squares or a slower zoom. */
   function slowReveal(L) {
-    const here = PHOTOS.filter(s => five(s).every(n => ready.has(n))), set = pick(here.length ? here : PHOTOS);
-    const names = sample(five(set), 4), zoom = L >= 2 && Math.random() < 0.5, a = photoIn(names[0]);
+    const all = PHOTOS.filter(s => photosOf(s).length >= 4), here = all.filter(s => photosOf(s).every(n => ready.has(n))), set = pick(here.length ? here : all);
+    const names = sample(photosOf(set), 4), zoom = L >= 2 && Math.random() < 0.5, a = photoIn(names[0]);
     let art;
     if (zoom) {
       const id = uid(), x = ri(32, 68), y = ri(32, 68), z = by(L, [6, 6, 7, 8, 9, 10, 12]), secs = by(L, [9, 10, 12, 14, 16, 18, 20]);
-      art = `<style>@keyframes ${id}{from{transform:translate(${50 - x * z}px,${50 - y * z}px) scale(${z})}}</style><g style="animation:${id} ${secs}s linear">${a}</g>`;
+      art = `<style>@keyframes ${id}{from{transform:translate(${50 - x * z}px,${50 - y * z}px) scale(${z})}}</style><g class="zoom" style="animation:${id} ${secs}s linear">${a}</g>`;
     } else {
       const c = by(L, [7, 9, 11, 13, 15, 18, 20]), secs = by(L, [10, 11, 13, 15, 17, 19, 20]), u = 100 / c, order = shuffle(range(c * c));
       art = a + order.map((t, i) => `<rect class="peel" style="animation-delay:${(i / (c * c) * secs).toFixed(2)}s" x="${(t % c * u).toFixed(2)}" y="${(Math.floor(t / c) * u).toFixed(2)}" width="${(u + 0.3).toFixed(2)}" height="${(u + 0.3).toFixed(2)}" fill="${(t % c + Math.floor(t / c)) % 2 ? '#3E5C8A' : '#4F709F'}"/>`).join('');
     }
     const o = x => card(photoIn(x));
-    return choice({ ask: 'Which photo is it? Answer as soon as you know', share: 0.5, stage: card(art) }, o(names[0]), names.slice(1).map(o));
+    return choice({ ask: 'Which photo is it? Answer as soon as you know', reveal: true, share: 0.5, stage: card(art) }, o(names[0]), names.slice(1).map(o));
   }
 
   /* ---------- REMEMBER ---------- */

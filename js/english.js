@@ -125,7 +125,7 @@
       const t = target(e => e.w.length < 13), wrong = more(t, by(L, [2, 2, 3, 3, 4, 5, 5]), all, apart, L >= 4), chars = [...t.w], n = chars.length;
       const secs = Math.min(12, 2 + n * by(L, [0.8, 0.8, 0.9, 1, 1, 1.1, 1.2])), order = L <= 2 ? range(n) : shuffle(range(n)), wide = Math.max(200, n * 48 + 12);
       const tile = (c, i) => c === ' ' ? '' : `<rect x="${i * 48 + 8}" y="6" width="44" height="64" rx="8" fill="#fff" stroke="${INK}" stroke-width="3"/>${text(i * 48 + 30, 40, 42, c)}<rect class="peel" style="animation-delay:${((order.indexOf(i) + 0.5) / n * secs).toFixed(2)}s" x="${i * 48 + 8}" y="6" width="44" height="64" rx="8" fill="#4F709F" stroke="${INK}" stroke-width="3"/>`;
-      return choice({ ask: 'What does this word mean? Answer as soon as you know', share: 0.24, stage: svg(wide, 76, `<g transform="translate(${(wide - n * 48 - 12) / 2} 0)">${chars.map(tile).join('')}</g>`) }, clueCard(t.c), wrong.map(e => clueCard(e.c)));
+      return choice({ ask: 'What does this word mean? Answer as soon as you know', reveal: true, share: 0.24, stage: svg(wide, 76, `<g transform="translate(${(wide - n * 48 - 12) / 2} 0)">${chars.map(tile).join('')}</g>`) }, clueCard(t.c), wrong.map(e => clueCard(e.c)));
     }
 
     /* ---------- REMEMBER ---------- */

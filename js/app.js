@@ -16,7 +16,8 @@
   const KEY = 'thunk.v1';
   let store = {};
   try { store = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { /* storage may be blocked */ }
-  store = Object.assign({ sound: true, level: 1, best: {}, race: null, check: 0 }, store);
+  store = Object.assign({ sound: true, bugs: true, level: 1, best: {}, race: null, check: 0 }, store);
+  window.Games.bugs = store.bugs;
   /* on: play in English. lessons: the chosen ones, such as 'ge1/3'. own: the teacher's lists, [{ id, name, words }]. */
   store.english = Object.assign({ on: false, lessons: ['ge1/1'], own: [] }, store.english);
   /* A phone starts in monitor mode, because it is most likely casting to one.
@@ -331,7 +332,7 @@
       this.up = []; next();
     }
     show(ask, stage, opts) {
-      const d = this.dom; stop(this.ticker); d.stage.onpointerdown = d.stage.onpointermove = d.stage.onpointerup = d.stage.onpointercancel = null; d.stage.classList.toggle('drag', !!this.q.drag);
+      const d = this.dom; stop(this.ticker); d.stage.onpointerdown = d.stage.onpointermove = d.stage.onpointerup = d.stage.onpointercancel = null; d.stage.classList.toggle('drag', !!this.q.drag); d.stage.classList.remove('whole');
       d.ask.textContent = ask; d.stage.innerHTML = stage || ''; d.opts.innerHTML = '';
       d.opts.className = 'opts ' + (this.q.skin || '') + (this.letters && this.q.corner ? ' beside-key' : '');
       opts.forEach((o, i) => {
@@ -408,19 +409,20 @@
     }
     finish(ok, b) {
       this.open = false; this.answered = true; this.asked++; stop(this.job); stop(this.ticker);
-      const kids = this.dom.opts.children;
+      const kids = this.dom.opts.children, look = this.q.reveal ? 2000 : 0; // time to see the full picture
+      if (look) this.dom.stage.classList.add('whole');
       if (ok) {
         const pts = this.worth();
         this.right++; this.streak++; this.slips = 0; this.score += pts; this.dom.pts.textContent = this.score;
         this.q.answer.forEach(i => kids[i].classList.add('good'));
         const pop = el('span', 'pop', '+' + pts); this.el.append(pop); wait(800, () => pop.remove());
         if (this.streak % 3 === 0 && this.level < 7) { this.shift(1); sound('up'); } else sound('right');
-        this.job = wait(480, () => this.advance());
+        this.job = wait(look || 480, () => this.advance());
       } else {
         this.streak = 0; if (b) b.classList.add('bad'); sound('wrong');
         if (this.q.kind !== 'do' || this.q.misses === 0) this.q.answer.forEach((i, k) => { kids[i].classList.add('show'); if (this.q.kind === 'order') kids[i].dataset.n = (kids[i].dataset.n ? kids[i].dataset.n + ' ' : '') + (k + 1); });
         if (++this.slips >= 2 && this.level > this.floor) { this.shift(-1); this.slips = 0; }
-        this.job = wait(1400, () => this.advance());
+        this.job = wait(look || 1400, () => this.advance());
       }
       if (this.onScore) this.onScore();
     }
@@ -451,7 +453,9 @@
     mode('m3', 'Practice', 'Pick any game and beat your best', () => practice());
     const where = chooser('Playing on', [['touch', 'Touch smartboard'], ['monitor', 'Monitor']], store.screen, v => { store.screen = v; save(); tip(); }, 'line where');
     const help = el('p', 'tip'), tip = () => { help.textContent = onMonitor() ? 'Cast your phone to the monitor. Students call out a letter and you tap it. A mouse or keyboard works too.' : 'Tap answers right on the board.'; };
-    tip(); s.append(hero, nav, where, help);
+    const bugs = chooser('Insects and spiders', [[true, 'Show'], [false, 'Hide']], store.bugs, v => { store.bugs = window.Games.bugs = v; save(); }, 'line where');
+    const sets = el('div', 'sets'); sets.append(where, bugs);
+    tip(); s.append(hero, nav, sets, help);
   }
 
   /* ---------- choosing a game: skill first, then game ---------- */
