@@ -43,7 +43,7 @@ const url = 'file://' + path.join(__dirname, '../index.html'), sizes = { board: 
   const parts = {
     /* a race with the wheel, two teams together */
     race: async () => {
-      const p = await open('race', 1280, 720, { lessons: ['lll1/70', 'lll2/16'] }, 'touch', 3); await p.click('.m1'); assert(/LLL1 Lesson 70 and 1 more/.test(await p.innerText('.lessons-now')));
+      const p = await open('race', 1280, 720, { lessons: ['lll1/70', 'lll2/16'] }, 'touch', 3); await p.click('.m1'); assert(/^LLL1: L70$/.test(await p.innerText('.lessons-now')));
       await p.fill('.slide input', '3'); await p.click('.seg:text-is("200")'); await p.click('.box > .big'); await player(p); const seen = [];
       for (let r = 0; r < 3; r++) {
         await p.click('text=Spin the wheel'); await p.click('.verdict .big'); await p.click('text=Play it', { timeout: 15000 }); seen.push(await p.innerText('.ready h2')); assert(/in English/i.test(await p.innerText('.ready .tag')));
@@ -68,7 +68,7 @@ const url = 'file://' + path.join(__dirname, '../index.html'), sizes = { board: 
       const names = await (async () => { const p = await open('keys', 1280, 720); const n = await p.evaluate(() => English.games(English.words(['ge1/5']), English.extra(['ge1/5'])).filter(g => !['clock-en', 'burrow-en'].includes(g.id)).map(g => [g.name, Games.SKILLS.find(s => s.id === g.skill).name])); await p.close(); return n; })();
       const todo = names.flatMap(n => [1, 4, 7].map(L => [...n, L])), done = todo.length;
       await Promise.all([1, 2, 3, 4].map(async () => {
-        const p = await open('keys', 1280, 720, { lessons: ['ge1/5', 'lll1/72'] }, 'monitor', 4);
+        const p = await open('keys', 1280, 720, { lessons: ['ge1/5', 'ge1/6'] }, 'monitor', 4);
         while (todo.length) {
           const [name, skill, L] = todo.pop(), at = `${name} level ${L}`; await p.goto(url); await p.click('.m3'); await p.click(`.skill:has-text("${skill}")`); await p.click(`.card:has-text("${name}")`); await p.locator('.rank').nth(L - 1).click(); await p.click('.ready .big');
           for (let turn = 1; turn <= 2; turn++) {
@@ -85,13 +85,18 @@ const url = 'file://' + path.join(__dirname, '../index.html'), sizes = { board: 
     /* choosing lessons and writing a list */
     lists: async () => {
       const p = await open('lists', 1280, 720); await p.click('.m1'); await p.click('.lessons-now'); const sum = () => p.innerText('.shelf-foot p');
-      assert.strictEqual(await sum(), '1 lesson chosen, 10 words'); assert.deepStrictEqual((await p.locator('.rail .skill b').allInnerTexts()), ['GE1', 'GE2', 'Beginners', 'LLL1', 'LLL2', 'My lists']);
-      await p.click('text=Clear all'); assert(await p.isDisabled('text=Done')); await p.click('.skill:has-text("LLL2")'); await p.click('.lesson b:text-is("120")'); assert.strictEqual(await sum(), '1 lesson chosen, 8 words');
-      await p.click('.skill:has-text("My lists")'); await p.click('text=Copy the chosen lessons'); assert(/^information = /.test(await p.inputValue('textarea')));
+      const book = n => p.click(`.books b:text-is("${n}")`), menu = (which, i) => p.selectOption(`[aria-label^="${which}"]`, String(i));
+      assert.strictEqual(await sum(), 'GE1: L5 (10 words)'); assert.deepStrictEqual((await p.locator('.books b').allInnerTexts()), ['GE1', 'GE2', 'Beginners', 'LLL1', 'LLL2']);
+      /* the first and last lesson come from menus, and never cross */
+      await menu('First', 0); assert.match(await sum(), /^GE1: L1 to L5 \(/); await menu('First', 6); assert.match(await sum(), /^GE1: L7 \(/); await menu('Last', 8); await menu('Last', 2); assert.match(await sum(), /^GE1: L3 \(/);
+      /* one book at a time, and each remembers its lessons */
+      await book('Beginners'); await menu('Last', 10); assert.match(await sum(), /^Beginners: U4 to U14 \(/); await book('GE1'); assert.match(await sum(), /^GE1: L3 \(/); await book('Beginners'); assert.match(await sum(), /^Beginners: U4 to U14 \(/);
+      assert.strictEqual(await p.locator('.books [aria-pressed=true]').count(), 1); await book('LLL2'); await menu('First', 119); assert.strictEqual(await sum(), 'LLL2: L120 (8 words)');
+      await p.click('text=Copy the chosen lessons'); assert(/^information = /.test(await p.inputValue('textarea')));
       await p.fill('textarea', 'sun = <i>hot</i>\nmoon = at night\nstar'); assert(await p.isDisabled('text=Save')); await p.fill('.editor input', 'Sky <b>'); await p.fill('textarea', 'sun = <i>hot</i>\nmoon = at night\nstar = small light\ncloud = white and soft'); await p.click('text=Save');
-      assert.strictEqual(await sum(), '1 lesson chosen, 4 words'); await p.click('text=See the words'); assert.strictEqual(await p.innerText('.wordlist dd'), '<i>hot</i>'); await p.click('text=Close'); await p.click('text=Done'); assert.strictEqual(await p.innerText('.lessons-now'), 'Lessons: Sky <b>');
-      await p.reload(); await p.click('.m1'); await p.click('.lessons-now'); await p.click('.skill:has-text("My lists")'); await p.click('text=Edit'); await p.click('text=Delete'); await p.click('text=Tap again to delete'); assert.strictEqual(await sum(), 'Choose at least one lesson');
-      await p.click('.bar .ghost'); assert.strictEqual(await p.innerText('.lessons-now'), 'Lessons: GE1 Lesson 1'); await p.click('.box > .big'); await p.click('.card'); await p.click('.ready .big'); console.log('Lesson lists work');
+      assert.strictEqual(await sum(), 'Sky <b> (4 words)'); await p.click('text=See the words'); assert.strictEqual(await p.innerText('.wordlist dd'), '<i>hot</i>'); await p.click('text=Close'); await p.click('text=Done'); assert.strictEqual(await p.innerText('.lessons-now'), 'Sky <b>');
+      await p.reload(); await p.click('.m1'); await p.click('.lessons-now'); await p.click('text=Edit'); await p.click('text=Delete'); await p.click('text=Tap again to delete'); assert.match(await sum(), /^GE1: L1 \(/);
+      await p.click('.bar .ghost'); assert.strictEqual(await p.innerText('.lessons-now'), 'GE1: L1'); await p.click('.box > .big'); await p.click('.card'); await p.click('.ready .big'); console.log('Lesson lists work');
     }
   };
   Object.keys(sizes).forEach(k => { parts[k] = fits(k); });

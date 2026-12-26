@@ -164,7 +164,22 @@ const sizes = { board: [1920, 1080], laptop: [1280, 720], phone: [844, 390], tal
       await p.waitForFunction(() => Thunk.panels()[0].q !== asked); if (await p.evaluate(() => Thunk.panels()[0].dom.stage.classList.contains('whole'))) bad.push(name + ': the next picture should start covered');
     }
   };
-  await Promise.all([...Object.entries(sizes).map(look), race('All together'), race('Take turns'), check(), crowd(), goal(), turns(), step(), reveal()]);
+  /* the wheel: 30 games, the game at the pointer is named while it turns, and there is one more try in each round */
+  const wheel = async () => {
+    const p = await open(); await p.evaluate(() => localStorage.setItem('thunk.v1', JSON.stringify({ screen: 'touch', race: { screen: 'touch', choose: 'wheel' } }))); await p.reload(); await p.click('.m1'); await p.click('.box > .big');
+    if (await p.locator('.turning text').count() !== 30) bad.push('the wheel should have 30 games');
+    /* the name on the slice that touches the tip of the pointer */
+    const at = () => p.evaluate(() => { const r = document.querySelector('.disc svg > path').getBoundingClientRect(), y = r.top + r.height / 2; for (let x = r.left + 4; x > r.left - 40; x -= 2) { const e = document.elementsFromPoint(x, y).find(e => e.matches('.turning path')); if (e) return e.nextElementSibling.textContent; } });
+    const names = new Set(), spin = async () => { while (await p.locator('.verdict .big:disabled').count()) { names.add(await p.innerText('.verdict h2') + (await p.locator('.verdict .pic svg').count() ? '' : ' without a picture')); await p.waitForTimeout(60); } };
+    for (const again of [true, false]) {
+      await p.click(again ? '.verdict .big' : 'text=Spin again'); await spin(); const said = await p.innerText('.verdict h2');
+      if (await at() !== said) bad.push(`the pointer is at ${await at()}, not ${said}`); if (await p.locator('text=Spin again').count() !== (again ? 1 : 0)) bad.push('there should be one more try');
+      await p.click('text=Choose a game instead'); await p.click('text=Spin the wheel'); if (await p.innerText('.verdict h2') !== said || await at() !== said || await p.locator('text=Spin again').count() !== (again ? 1 : 0)) bad.push('leaving the wheel should not give another try');
+    }
+    if (names.size < 10 || [...names].some(n => n.includes('without'))) bad.push('games should show while the wheel turns: ' + [...names]);
+    console.log('Wheel:', names.size, 'games named while turning');
+  };
+  await Promise.all([...Object.entries(sizes).map(look), race('All together'), race('Take turns'), check(), crowd(), goal(), turns(), step(), reveal(), wheel()]);
   await b.close();
   if (bad.length) { console.error([...new Set(bad)].join('\n')); process.exit(1); }
   console.log('Everything passed');
