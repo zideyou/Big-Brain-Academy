@@ -151,11 +151,12 @@ body.paused .fuse, body.paused .play svg * { animation-play-state: paused; } bod
 .aim, .pair .note { flex-basis: 100%; } .field[hidden], .aim[hidden] { display: none; } .aim input { width: 6em; min-height: 46px; border: 3px solid var(--ink); border-radius: 12px; padding: .2em .5em; font: inherit; font-weight: 700; color: var(--ink); background: #fff; }
 .spinner { flex: 1; min-height: 0; display: grid; grid-template-columns: 1.2fr 1fr; gap: calc(var(--gap) * 2); align-items: center; }
 .disc { height: 100%; min-height: 0; position: relative; } .disc svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-.turning { transform-origin: 200px 200px; transition: transform 4s cubic-bezier(.12, .7, .15, 1); }
-.verdict { background: #FFFDF5; color: var(--ink); border-radius: 24px; padding: 1.2em; display: grid; gap: .6em; align-content: center; } .verdict h2 { font-size: 2em; line-height: 1.05; } .verdict p { font-size: 1.15em; min-height: 3.6em; } .verdict .row { display: flex; flex-wrap: wrap; gap: .6em; }
+.verdict { --skill: transparent; background: #FFFDF5; color: var(--ink); border-radius: 24px; border-top: 12px solid var(--skill); padding: 1em 1.2em 1.2em; display: grid; gap: .35em; align-content: center; }
+.verdict .pic { height: 22vmin; } .verdict .pic svg { width: 100%; height: 100%; } .verdict .tag { font-weight: 700; min-height: 1.35em; } .verdict h2 { font-size: 2em; line-height: 1.05; min-height: 2.1em; display: flex; align-items: center; } .verdict .how { font-size: 1.1em; min-height: 4.2em; } .verdict .row { display: flex; flex-wrap: wrap; gap: .6em; }
 
 @media (orientation: portrait) {
   .spinner { grid-template-columns: 1fr; grid-template-rows: 1fr auto; }
+  .verdict { grid-template-columns: auto 1fr; column-gap: 1em; } .verdict .pic { grid-row: 1 / 3; width: 26vmin; height: 17vmin; } .verdict .tag { align-self: end; } .verdict h2 { font-size: 1.6em; } .verdict .how, .verdict .row { grid-column: 1 / 3; }
   .modes { grid-template-columns: 1fr; } .mode { min-height: 13vmin; }
   .picker { grid-template-columns: 1fr; grid-template-rows: auto 1fr; } .rail { grid-template-columns: repeat(5, 1fr); } .cards { grid-template-columns: 1fr 1fr; } .card small { display: none; } .skill { padding: .4em; text-align: center; } .skill b { font-size: clamp(12px, 3.1vmin, 26px); } .skill small { display: none; }
   .field-of-play { grid-auto-flow: row; grid-auto-rows: 1fr; grid-auto-columns: auto; } .field-of-play.n4 { grid-template-columns: 1fr 1fr; }
@@ -172,6 +173,7 @@ body.paused .fuse, body.paused .play svg * { animation-play-state: paused; } bod
   .card small, .skill small { display: none; } .home { gap: 6px; } .home .tip { font-size: 13px; } .hero .tok svg { width: 24vmin; height: 28vmin; } .mode { min-height: 78px; padding: .7em 1em; } .mode b { font-size: 1.4em; }
   .lvl { min-height: 40px; } .lineup .team { padding: 3px 3px 3px 10px; border-radius: 12px; } .lineup .lvl small { display: none; } .picker .skill { min-height: 0; } .ranks { gap: 6px; }
   .field.line .seg { padding: .3em .55em; } .bar.slim .ghost, .clock { min-height: 40px; height: 40px; }
+  .spinner { grid-template-rows: minmax(0, 1fr); } .verdict { grid-template-columns: auto 1fr; gap: 2px 12px; padding: 6px 14px 12px; border-top-width: 8px; } .verdict .pic { grid-row: 1 / 3; width: 24vmin; height: 16vmin; } .verdict .tag { align-self: end; } .verdict h2 { font-size: 1.4em; } .verdict .how, .verdict .row { grid-column: 1 / 3; } .verdict .how { font-size: .9em; line-height: 1.25; min-height: 3.75em; } .verdict .big { min-height: 44px; }
   .sheet .box { gap: .35em; padding: 14px 20px; } .sheet .pic svg { height: 24vmin; }
 }
 @media (prefers-reduced-motion: reduce) { .opt, .pop, .shift, .count b { animation-duration: .01s !important; } }
@@ -180,16 +182,18 @@ body.paused .fuse, body.paused .play svg * { animation-play-state: paused; } bod
 .english { display: flex; flex-wrap: wrap; align-items: flex-end; gap: .4em var(--gap); flex: none; } .english .note { flex-basis: 100%; } .lessons-now { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pick > .english { align-items: center; } .pick > .english .field { display: flex; align-items: center; gap: .7em; } .pick > .english .label { margin: 0; } .pick > .english .note { flex-basis: auto; color: var(--paper); }
 [hidden] { display: none !important; }
-.words .picker { --skill: #6AA8FF; } .cards.shelf { display: flex; flex-direction: column; overflow: auto; }
+.words { --skill: #6AA8FF; } .cards.shelf { flex: 1; display: flex; flex-direction: column; overflow: auto; }
 .shelf-head { display: flex; flex-wrap: wrap; gap: 8px; } .shelf .note { color: var(--ink); grid-column: 1 / -1; }
-.lessons { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 13em), 1fr)); gap: 8px; align-content: start; } .lessons.numbers { grid-template-columns: repeat(auto-fill, minmax(3.4em, 1fr)); }
-.lesson { min-height: 48px; min-width: 0; padding: .4em .7em; border-radius: 12px; background: var(--paper); color: var(--ink); text-align: left; line-height: 1.15; } .numbers .lesson { text-align: center; } .lesson b, .lesson small { display: block; font-weight: 700; } .lesson small { font-weight: 500; font-size: .8em; }
+.lessons { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 13em), 1fr)); gap: 8px; align-content: start; } .mine { display: grid; gap: 8px; } .shelf-head { align-items: center; color: var(--ink); }
+.books { display: grid; gap: 8px; } .book { display: grid; grid-template-columns: 11em 1fr; gap: 8px var(--gap); align-items: center; min-height: 52px; } .span { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: .6em; align-items: center; color: var(--ink); font-weight: 750; }
+.span select { width: 100%; min-width: 0; min-height: 48px; padding: .3em .5em; border: 3px solid var(--ink); border-radius: 12px; -webkit-appearance: none; appearance: none; background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 12'%3E%3Cpath d='M3 2l7 7 7-7' fill='none' stroke='%231B2A41' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right .6em center / .9em; padding-right: 1.9em; color: var(--ink); font-weight: 700; text-overflow: ellipsis; cursor: pointer; }
+.lesson { min-height: 48px; min-width: 0; padding: .4em .7em; border-radius: 12px; background: var(--paper); color: var(--ink); text-align: left; line-height: 1.15; } .lesson b, .lesson small { display: block; font-weight: 700; } .lesson small { font-weight: 500; font-size: .8em; }
 .lesson[aria-pressed=true] { background: var(--ink); color: #fff; } .own { display: flex; gap: 6px; } .own .lesson { flex: 1; }
 .shelf-foot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--gap); flex: none; } .shelf-foot p { flex: 1; font-size: 1.15em; font-weight: 700; } .big:disabled, .ghost:disabled { opacity: .45; cursor: default; }
 .wordlist { display: grid; grid-template-columns: minmax(6em, auto) 1fr; gap: .35em 1em; max-height: 60vh; overflow: auto; } .wordlist dt { font-weight: 800; } .wordlist dd { margin: 0; }
 .editor input, .editor textarea { width: 100%; border: 3px solid var(--ink); border-radius: 12px; padding: .4em .6em; background: #fff; color: var(--ink); font: inherit; user-select: text; } .editor textarea { height: 38vh; resize: vertical; line-height: 1.4; }
-@media (orientation: portrait) { .words .rail { grid-template-columns: repeat(3, 1fr); } }
-@media (orientation: landscape) and (max-height: 520px) { .pick > .english .note { display: none; } .words .skill { padding: .2em .7em; } .words .skill small { display: block; font-size: 11px; } }
+@media (orientation: portrait) { .book { grid-template-columns: 1fr; } }
+@media (orientation: landscape) and (max-height: 520px) { .pick > .english .note { display: none; } }
 .stage .fuse:only-child { width: min(60vw, 18em); margin: 0; }
 .pick > .english .seg { background: var(--deep); color: var(--paper); } .pick > .english .seg[aria-pressed=true] { background: var(--paper); color: var(--ink); }
 @media (orientation: landscape) and (max-height: 520px) { .words .rail { gap: 4px; } .words .skill b { font-size: 1.05em; line-height: 1; } }

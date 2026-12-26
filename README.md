@@ -19,7 +19,7 @@ After a minute or two the game is at <https://zideyou.github.io/Thunk/>.
 | Team Race | 2 to 4 teams. **All together** gives each team its own side of the screen. **Take turns** suits a monitor or a casting phone. Each team can start at its own difficulty. |
 | Points goal | How a Team Race round is won, unless you choose **Most points in the time**. The first team to the goal wins the round, and the team with the most rounds wins the game. Pick 200 to 2000 points, or type any number from 50 up. This is for **All together**. In **Take turns** every team gets the same time, and points add up. |
 | Rounds | A slider in Team Race, from 1 to 15. |
-| Spinning wheel | In Team Race, let the wheel choose the games. It shows ten games, two from each skill. |
+| Spinning wheel | In Team Race, let the wheel choose the games. It shows up to 30 games, six from each skill, and names the game at the pointer while it turns. Each round has one spin and one more try. |
 | Brain Check | One surprise game from each skill, then a score for all five. |
 | Practice | Pick any game, play for 60 seconds and beat your best. |
 
@@ -35,7 +35,7 @@ After a minute or two the game is at <https://zideyou.github.io/Thunk/>.
 
 ## Playing in English
 
-Switch **English** on in Team Race, Brain Check or Practice. The rules stay the same, but students read English to play. Tap **Lessons** to choose one or more lessons from GE1, GE2, Beginners, LLL1 and LLL2. Every word has a clue in simple English.
+Switch **English** on in Team Race, Brain Check or Practice. The rules stay the same, but students read English to play. The button beside it shows the lessons in use, such as "GE1: L1 to L5". Tap it to switch on one or more books (GE1, GE2, Beginners, LLL1 and LLL2) and choose the first and last lesson of each from the menus. Beginners goes by units, so it says U4 to U14. Every word has a clue in simple English.
 
 | Game | In English |
 | --- | --- |

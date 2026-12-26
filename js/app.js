@@ -1,7 +1,7 @@
 /* Thunk! screens, question panels, scoring and input. */
 (function () {
   'use strict';
-  const A = window.Art, EN = window.English, { SKILLS, GAMES, RANKS, pick, range } = window.Games;
+  const A = window.Art, EN = window.English, G = window.Games, { SKILLS, GAMES, RANKS, pick, range } = window.Games;
   const app = document.getElementById('app'), over = document.getElementById('over');
   const TEAM = [
     { name: 'Orange', color: '#FF7A4D' }, { name: 'Blue', color: '#6AA8FF' },
@@ -134,64 +134,71 @@
   }
 
   /* ---------- the English option ---------- */
-  const E = store.english, listOf = key => E.own.find(o => 'own/' + o.id === key);
+  const E = store.english, known = k => EN.lessonOf[k] || E.own.some(o => 'own/' + o.id === k);
+  E.lessons = E.lessons.filter(known); if (!E.lessons.length) E.lessons = ['ge1/1'];
   let made = null;
   function englishGames() {
     const key = JSON.stringify([E.lessons, E.own]);
     if (!made || made.key !== key) made = { key, games: EN.games(EN.words(E.lessons, E.own), EN.extra(E.lessons)) };
     return made.games;
   }
-  /* "GE1 Lesson 3 and 2 more" */
+  /* "GE1: L1 to L5". Lessons that do not follow each other are named apart, such as "GE1: L1 to L3, L7". */
+  const short = l => (l.book.unit === 'Unit' ? 'U' : 'L') + l.no;
+  function rangesOf(book) {
+    const runs = []; book.lessons.forEach((l, i) => { if (!E.lessons.includes(l.key)) return; const r = runs[runs.length - 1]; if (r && r[1] === i - 1) r[1] = i; else runs.push([i, i]); });
+    return runs.map(([x, y]) => short(book.lessons[x]) + (y > x ? ' to ' + short(book.lessons[y]) : '')).join(', ');
+  }
   function lessonNames() {
-    const k = E.lessons[0], l = EN.lessonOf[k], more = E.lessons.length - 1;
-    return (l ? `${l.book.name} ${l.book.unit} ${l.no}` : (listOf(k) || { name: 'My list' }).name) + (more ? ` and ${more} more` : '');
+    const books = EN.books.map(b => [b.name, rangesOf(b)]).filter(x => x[1]).map(x => x.join(': '));
+    return books.concat(E.own.filter(o => E.lessons.includes('own/' + o.id)).map(o => o.name)).join(' · ');
   }
   /* The switch, for every way of playing. again() draws the screen it is on once more. */
   function englishField(again) {
     const box = el('div', 'english'), b = button('ghost dark lessons-now', '', () => chooseLessons(again));
-    b.textContent = 'Lessons: ' + lessonNames(); b.hidden = !E.on;
+    b.textContent = lessonNames(); b.title = 'Choose lessons'; b.hidden = !E.on;
     const note = el('p', 'note', 'Twenty of the games, played in simple English.'); note.hidden = !E.on;
     box.append(chooser('English', [[false, 'Off'], [true, 'On']], E.on, v => { E.on = v; save(); b.hidden = note.hidden = !v; if (again.redraw) again(); }), b, note);
     return box;
   }
-  let shelf = null; // the book that was open last
+  /* One line for each book: switch it on, then choose its first and last lesson from the menus. */
   function chooseLessons(done) {
-    const s = screen('pick words', done); s.append(topbar('Choose lessons', done));
-    const wrap = el('div', 'picker'), rail = el('div', 'rail'), page = el('div', 'cards shelf'), foot = el('div', 'shelf-foot'), sum = el('p');
-    const tabs = EN.books.concat({ id: 'own', name: 'My lists', lessons: [] });
-    if (!shelf) shelf = E.lessons[0].split('/')[0];
-    const count = () => {
-      const n = EN.words(E.lessons, E.own).length, k = E.lessons.length;
-      sum.textContent = k ? `${k} ${k > 1 ? 'lessons' : 'lesson'} chosen, ${n} words` : 'Choose at least one lesson'; ok.disabled = see.disabled = !k; save();
-      [...rail.children].forEach((b, i) => { const m = E.lessons.filter(x => x.startsWith(tabs[i].id + '/')).length; b.lastChild.textContent = m ? m + ' chosen' : tabs[i].id === 'own' ? 'Write your own' : tabs[i].lessons.length + (tabs[i].unit === 'Unit' ? ' units' : ' lessons'); b.setAttribute('aria-pressed', tabs[i].id === shelf); });
+    const s = screen('pick words', done), leave = () => { if (!E.lessons.length) E.lessons = ['ge1/1']; save(); done(); }; // without a lesson there is nothing to play
+    s.append(topbar('Choose lessons', leave)); back = leave;
+    const page = el('div', 'cards shelf'), foot = el('div', 'shelf-foot'), sum = el('p');
+    const count = () => { const n = EN.words(E.lessons, E.own).length, some = E.lessons.length > 0; sum.textContent = some ? `${lessonNames()} (${n} words)` : 'Choose at least one book'; ok.disabled = see.disabled = !some; save(); };
+    const bookRow = book => {
+      const row = el('div', 'book'), keys = book.lessons.map(l => l.key), has = () => keys.map((k, i) => E.lessons.includes(k) ? i : -1).filter(i => i >= 0);
+      const menu = name => {
+        const m = el('select'); m.setAttribute('aria-label', `${name} ${book.unit.toLowerCase()} of ${book.name}`);
+        book.lessons.forEach((l, i) => { const o = el('option'); o.value = i; o.textContent = short(l) + (l.title ? '  ' + l.title : ''); m.append(o); }); return m;
+      };
+      const from = menu('First'), to = menu('Last'), span = el('div', 'span'), note = el('small');
+      const put = (x, y) => { E.lessons = E.lessons.filter(k => !keys.includes(k)).concat(x === null ? [] : keys.slice(x, y + 1)); draw(); count(); };
+      const on = button('lesson', '', () => has().length ? put(null) : put(+from.value, Math.max(+from.value, +to.value))), name = el('b'); name.textContent = book.name; on.append(name, note);
+      const draw = () => {
+        const h = has(), gaps = h.length && h[h.length - 1] - h[0] >= h.length; on.setAttribute('aria-pressed', h.length > 0); span.hidden = !h.length;
+        if (h.length) { from.value = h[0]; to.value = h[h.length - 1]; }
+        note.textContent = gaps ? 'Now ' + rangesOf(book) : h.length ? 'On' : `Off, ${keys.length} ${book.unit.toLowerCase()}s`; // lessons picked one by one before there were menus stay as they are
+      };
+      from.addEventListener('change', () => put(+from.value, Math.max(+from.value, +to.value)));
+      to.addEventListener('change', () => put(Math.min(+from.value, +to.value), +to.value));
+      span.append(from, el('span', '', 'to'), to); row.append(on, span); draw(); return row;
     };
-    const flip = key => { E.lessons = E.lessons.includes(key) ? E.lessons.filter(k => k !== key) : E.lessons.concat(key); };
-    const tile = (key, name, line) => {
-      const b = button('lesson', '', () => { flip(key); b.setAttribute('aria-pressed', E.lessons.includes(key)); count(); }), t = el('b'), u = el('small'); t.textContent = name; u.textContent = line; b.append(t); if (line) b.append(u);
-      b.setAttribute('aria-pressed', E.lessons.includes(key)); return b;
+    const mine = el('div', 'mine');
+    const drawOwn = () => {
+      mine.innerHTML = ''; const head = el('div', 'shelf-head'), grid = el('div', 'lessons'); head.append(el('b', '', 'My lists'), button('ghost dark', 'New list', () => editList(null, drawOwn, count)));
+      head.append(button('ghost dark', 'Copy the chosen lessons', () => { if (E.lessons.length) editList({ name: lessonNames().slice(0, 40), words: EN.words(E.lessons, E.own).map(w => [w.w, w.c]) }, () => { drawBooks(); drawOwn(); }, count); }));
+      E.own.forEach(o => {
+        const key = 'own/' + o.id, pair = el('div', 'own'), b = button('lesson', '', () => { E.lessons = E.lessons.includes(key) ? E.lessons.filter(k => k !== key) : E.lessons.concat(key); b.setAttribute('aria-pressed', E.lessons.includes(key)); count(); }), t = el('b');
+        t.textContent = o.name; b.append(t, el('small', '', o.words.length + ' words')); b.setAttribute('aria-pressed', E.lessons.includes(key));
+        pair.append(b, button('ghost dark', 'Edit', () => editList(o, drawOwn, count))); grid.append(pair);
+      });
+      if (!E.own.length) grid.append(el('p', 'note', 'Your own lists stay on this device. Start a new one, or copy the chosen lessons and change the words or clues.'));
+      mine.append(head, grid);
     };
-    const draw = () => {
-      const book = tabs.find(t => t.id === shelf); page.innerHTML = '';
-      const head = el('div', 'shelf-head'), grid = el('div', 'lessons' + (book.id !== 'own' && !book.lessons[0].title ? ' numbers' : ''));
-      if (book.id === 'own') {
-        head.append(button('ghost dark', 'New list', () => editList(null, draw, count)));
-        head.append(button('ghost dark', 'Copy the chosen lessons', () => { if (E.lessons.length) editList({ name: lessonNames(), words: EN.words(E.lessons, E.own).map(w => [w.w, w.c]) }, draw, count); }));
-        E.own.forEach(o => { const pair = el('div', 'own'); pair.append(tile('own/' + o.id, o.name, o.words.length + ' words'), button('ghost dark', 'Edit', () => editList(o, draw, count))); grid.append(pair); });
-        if (!E.own.length) grid.append(el('p', 'note', 'Your own lists stay on this device. Start a new one, or copy the chosen lessons and change the words or clues.'));
-      } else {
-        const keys = book.lessons.map(l => l.key), every = keys.every(k => E.lessons.includes(k));
-        head.append(button('ghost dark', every ? 'Clear ' + book.name : 'All of ' + book.name, () => { E.lessons = E.lessons.filter(k => !keys.includes(k)).concat(every ? [] : keys); draw(); }));
-        book.lessons.forEach(l => { const b = tile(l.key, l.title ? `${l.no}. ${l.title}` : l.no, ''); b.setAttribute('aria-label', `${book.unit} ${l.no}`); grid.append(b); });
-      }
-      if (E.lessons.length) head.append(button('ghost dark', 'Clear all', () => { E.lessons = []; draw(); }));
-      page.append(head, grid); count();
-    };
-    tabs.forEach(t => { const b = button('skill', `<b>${t.name}</b><small></small>`, () => { shelf = t.id; draw(); page.scrollTop = 0; }); rail.append(b); });
-    const ok = button('big small', 'Done', () => done()), see = button('ghost', 'See the words', seeWords);
-    foot.append(sum, see, ok); wrap.append(rail, page); s.append(wrap, foot); draw();
-    /* Leaving without a lesson would leave nothing to play. */
-    back = () => { if (!E.lessons.length) E.lessons = ['ge1/1']; save(); done(); };
-    s.querySelector('.bar .ghost').addEventListener('click', () => { if (!E.lessons.length) { E.lessons = ['ge1/1']; save(); done(); } });
+    const shelf = el('div', 'books'), drawBooks = () => shelf.replaceChildren(...EN.books.map(bookRow));
+    const ok = button('big small', 'Done', leave), see = button('ghost', 'See the words', seeWords);
+    drawBooks(); drawOwn(); page.append(shelf, mine); foot.append(sum, see, ok); s.append(page, foot); count();
   }
   function overlay(title, cls) {
     const before = back, sheet = el('div', 'sheet'), box = el('div', 'box wide ' + (cls || '')), h = el('h2'); h.textContent = title;
@@ -695,26 +702,44 @@
     const race = m.cfg.win === 'goal', max = race ? m.cfg.rounds : Math.max(1, ...m.totals);
     return `<div class="board${race ? ' wins' : ''}">${m.totals.map((t, i) => `<div style="--team:${TEAM[i].color}"><b>${A.esc(m.cfg.names[i])}</b><span><i style="width:${Math.max(2, t / max * 100)}%"></i></span><em>${t}${race ? ' won' : ''} <small>${gained[i]}</small></em></div>`).join('')}</div>`;
   }
-  /* A wheel of ten games, two from each skill. It picks one, and nobody can steer it. */
+  /* A wheel of up to 30 games, the same number from each skill if there are enough. It picks one, and nobody can steer it.
+     A round has one spin and one more try. m.wheel remembers them, so leaving the wheel and coming back gives no extra spins. */
+  const WHEEL = 30, SPINS = 2, SPIN_MS = 5500;
   function wheel(m) {
-    const used = [m.game];
-    const slots = [0, 1].flatMap(() => SKILLS).map((k, i) => { const g = pick(gamesOf(k).filter(x => !used.includes(x))); used.push(g); return { k, g, i }; });
-    const n = slots.length, a = 360 / n, at = (deg, r) => [200 + r * Math.sin(deg * Math.PI / 180), 200 - r * Math.cos(deg * Math.PI / 180)].map(v => v.toFixed(1)).join(' ');
-    const box = el('div', 'spinner'), disc = el('div', 'disc'), side = el('div', 'verdict'), title = el('h2', '', 'Spin the wheel'), line = el('p', '', 'It picks the next game.');
-    disc.innerHTML = `<svg viewBox="0 0 400 420" role="img" aria-label="Spinning wheel"><g class="turning">${slots.map(({ k, g, i }) => `<path d="M200 200L${at((i - 0.5) * a, 190)}A190 190 0 0 1 ${at((i + 0.5) * a, 190)}Z" fill="${k.color}" stroke="${A.INK}" stroke-width="4"/><g transform="rotate(${i * a - 90} 200 200)">${A.text(362, 201, g.name.length > 14 ? 13 : 16, g.name, A.INK, 'end')}</g>`).join('')}</g><circle cx="200" cy="200" r="30" fill="#FFFDF5" stroke="${A.INK}" stroke-width="5"/><path d="M200 34 182 0H218Z" fill="#fff" stroke="${A.INK}" stroke-width="5" stroke-linejoin="round"/></svg>`;
-    let angle = 0;
-    const row = el('div', 'row'), go = button('big', 'Spin', () => {
-      const win = Math.floor(Math.random() * n), secs = 4; go.disabled = true; row.replaceChildren(go); title.textContent = 'Round and round…'; line.textContent = '';
-      const stopAt = -win * a + (Math.random() - 0.5) * a * 0.7; // somewhere inside the slice, never on a line
-      angle = stopAt + 360 * (Math.ceil((angle - stopAt) / 360) + 5);
-      const w = disc.querySelector('.turning'); w.style.transitionDuration = secs + 's'; w.style.transform = `rotate(${angle}deg)`;
-      for (let t = 0, gap = 70; t < secs * 1000 - 500; t += gap, gap *= 1.12) wait(t, () => sound('tick'));
-      wait(secs * 1000 + 150, () => {
-        const g = slots[win].g; sound('up'); title.textContent = g.name; line.textContent = g.how; go.disabled = false; go.textContent = 'Spin again'; go.className = 'ghost dark';
-        const play = button('big', 'Play it', () => { m.skill = slots[win].k; race(m, g); }); row.replaceChildren(play, go); play.focus();
+    if (!m.wheel || m.wheel.round !== m.round) {
+      const left = SKILLS.map(k => G.shuffle(gamesOf(k).filter(g => g !== m.game))), slots = [];
+      for (let i = 0; slots.length < WHEEL && left.some(l => l.length); i++) { const k = i % SKILLS.length; if (left[k].length) slots.push({ k: SKILLS[k], g: left[k].pop() }); }
+      m.wheel = { round: m.round, slots, angle: 0, spins: 0, win: null };
+    }
+    const st = m.wheel, { slots } = st, n = slots.length, a = 360 / n, at = (deg, r) => [200 + r * Math.sin(deg * Math.PI / 180), 200 - r * Math.cos(deg * Math.PI / 180)].map(v => v.toFixed(1)).join(' ');
+    const pointed = () => slots[((Math.round((90 - st.angle) / a) % n) + n) % n]; // the pointer is on the right, a quarter turn from the top
+    const box = el('div', 'spinner'), disc = el('div', 'disc'), side = el('div', 'verdict'), pic = el('span', 'pic'), tag = el('p', 'tag'), title = el('h2'), line = el('p', 'how'), row = el('div', 'row');
+    disc.innerHTML = `<svg viewBox="4 4 414 392" role="img" aria-label="Spinning wheel"><g class="turning">${slots.map(({ k, g }, i) => `<path d="M200 200L${at((i - 0.5) * a, 190)}A190 190 0 0 1 ${at((i + 0.5) * a, 190)}Z" fill="${k.color}" stroke="${A.INK}" stroke-width="3"/><g transform="rotate(${i * a - 90} 200 200)">${A.text(364, 201, g.name.length > 15 ? 12 : g.name.length > 12 ? 13.5 : 15, g.name, A.INK, 'end')}</g>`).join('')}</g><circle cx="200" cy="200" r="24" fill="#FFFDF5" stroke="${A.INK}" stroke-width="5"/><path d="M370 200 414 180V220Z" fill="#fff" stroke="${A.INK}" stroke-width="5" stroke-linejoin="round"/></svg>`;
+    const turning = disc.querySelector('.turning'), turn = () => { turning.setAttribute('transform', `rotate(${st.angle.toFixed(2)} 200 200)`); };
+    const show = ({ k, g }) => { side.style.setProperty('--skill', k.color); tag.textContent = k.name; title.textContent = g.name; pic.innerHTML = icon(g); };
+    const landed = () => {
+      const { k, g } = st.win; show(st.win); line.textContent = g.how;
+      const play = button('big', 'Play it', () => { m.skill = k; race(m, g); }); row.replaceChildren(play);
+      if (st.spins < SPINS) row.append(button('ghost dark', 'Spin again (1 left)', spin));
+      if (!over.firstChild) play.focus({ preventScroll: true });
+    };
+    function spin() {
+      const from = st.angle, win = Math.floor(Math.random() * n), stopAt = 90 - win * a + (Math.random() - 0.5) * a * 0.7; // somewhere inside the slice, never on a line
+      const to = stopAt + 360 * (Math.ceil((from - stopAt) / 360) + 4); let t = 0, was = null, seen = 1e9, ticked = 1e9;
+      st.spins++; st.win = slots[win]; // decided now, so leaving during a spin does not undo it
+      const wait1 = button('big', 'Spinning…', () => {}); wait1.disabled = true; row.replaceChildren(wait1); line.textContent = '';
+      const job = every(dt => {
+        t += dt; seen += dt; ticked += dt; const x = Math.min(1, t / SPIN_MS); st.angle = x === 1 ? to % 360 : from + (to - from) * (1 - Math.pow(1 - x, 3.2)); turn();
+        /* the game at the pointer, at most ten a second so that it does not flicker */
+        const now = pointed(); if (now !== was && ticked > 60) { sound('tick'); ticked = 0; }
+        if (now !== was && seen > 95) { show(now); was = now; seen = 0; }
+        if (x === 1) { stop(job); sound('up'); landed(); }
       });
-    });
-    row.append(go); side.append(title, line, row); box.append(disc, side); return box;
+    }
+    turn(); side.append(pic, tag, title, line, row); box.append(disc, side);
+    if (st.win) { st.angle = 90 - slots.indexOf(st.win) * a; turn(); landed(); }
+    else { pic.innerHTML = A.mascot; title.textContent = 'Spin the wheel'; line.textContent = 'It picks the next game. You can spin again one time.'; row.append(button('big', 'Spin', spin)); }
+    return box;
   }
   function racePick(m, spin) {
     spin = spin === undefined ? m.cfg.choose === 'wheel' : spin;
@@ -730,7 +755,7 @@
       const t = el('div', 'team'), n = el('b', 'who'); t.style.setProperty('--team', TEAM[i].color); n.textContent = m.cfg.names[i];
       t.append(n, levelButton(() => m.cfg.names[i], () => m.cfg.levels[i], v => { m.cfg.levels[i] = v; })); now.append(t);
     });
-    s.append(line, now); if (spin) { const w = wheel(m); s.append(w); w.querySelector('button').focus(); } else picker(s, { skill: m.skill, choose: (g, k) => { m.skill = k; race(m, g); } });
+    s.append(line, now); if (spin) { const w = wheel(m); s.append(w); w.querySelector('button').focus({ preventScroll: true }); } else picker(s, { skill: m.skill, choose: (g, k) => { m.skill = k; race(m, g); } });
   }
   function race(m, g) {
     m.game = g; const c = m.cfg;
