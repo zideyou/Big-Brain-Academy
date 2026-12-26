@@ -135,7 +135,9 @@
 
   /* ---------- the English option ---------- */
   const E = store.english, known = k => EN.lessonOf[k] || E.own.some(o => 'own/' + o.id === k);
-  E.lessons = E.lessons.filter(known); if (!E.lessons.length) E.lessons = ['ge1/1'];
+  /* One material at a time: lessons of one book, or one of the teacher's own lists. spans remembers the lessons last used in each book. */
+  E.lessons = E.lessons.filter(known); E.lessons = E.lessons.filter(k => k.startsWith('own/') ? k === E.lessons[0] : k.split('/')[0] === E.lessons[0].split('/')[0]); if (!E.lessons.length) E.lessons = ['ge1/1'];
+  E.spans = E.spans || {};
   let made = null;
   function englishGames() {
     const key = JSON.stringify([E.lessons, E.own]);
@@ -144,13 +146,11 @@
   }
   /* "GE1: L1 to L5". Lessons that do not follow each other are named apart, such as "GE1: L1 to L3, L7". */
   const short = l => (l.book.unit === 'Unit' ? 'U' : 'L') + l.no;
-  function rangesOf(book) {
-    const runs = []; book.lessons.forEach((l, i) => { if (!E.lessons.includes(l.key)) return; const r = runs[runs.length - 1]; if (r && r[1] === i - 1) r[1] = i; else runs.push([i, i]); });
-    return runs.map(([x, y]) => short(book.lessons[x]) + (y > x ? ' to ' + short(book.lessons[y]) : '')).join(', ');
-  }
+  const bookNow = () => EN.books.find(b => E.lessons[0].startsWith(b.id + '/'));
   function lessonNames() {
-    const books = EN.books.map(b => [b.name, rangesOf(b)]).filter(x => x[1]).map(x => x.join(': '));
-    return books.concat(E.own.filter(o => E.lessons.includes('own/' + o.id)).map(o => o.name)).join(' · ');
+    const book = bookNow(), runs = []; if (!book) return E.own.find(o => 'own/' + o.id === E.lessons[0]).name;
+    book.lessons.forEach((l, i) => { if (!E.lessons.includes(l.key)) return; const r = runs[runs.length - 1]; if (r && r[1] === i - 1) r[1] = i; else runs.push([i, i]); });
+    return book.name + ': ' + runs.map(([x, y]) => short(book.lessons[x]) + (y > x ? ' to ' + short(book.lessons[y]) : '')).join(', ');
   }
   /* The switch, for every way of playing. again() draws the screen it is on once more. */
   function englishField(again) {
@@ -160,45 +160,34 @@
     box.append(chooser('English', [[false, 'Off'], [true, 'On']], E.on, v => { E.on = v; save(); b.hidden = note.hidden = !v; if (again.redraw) again(); }), b, note);
     return box;
   }
-  /* One line for each book: switch it on, then choose its first and last lesson from the menus. */
+  /* Choose the book, then its first and last lesson from the menus. A list of the teacher's own takes the place of a book. */
   function chooseLessons(done) {
-    const s = screen('pick words', done), leave = () => { if (!E.lessons.length) E.lessons = ['ge1/1']; save(); done(); }; // without a lesson there is nothing to play
-    s.append(topbar('Choose lessons', leave)); back = leave;
-    const page = el('div', 'cards shelf'), foot = el('div', 'shelf-foot'), sum = el('p');
-    const count = () => { const n = EN.words(E.lessons, E.own).length, some = E.lessons.length > 0; sum.textContent = some ? `${lessonNames()} (${n} words)` : 'Choose at least one book'; ok.disabled = see.disabled = !some; save(); };
-    const bookRow = book => {
-      const row = el('div', 'book'), keys = book.lessons.map(l => l.key), has = () => keys.map((k, i) => E.lessons.includes(k) ? i : -1).filter(i => i >= 0);
-      const menu = name => {
-        const m = el('select'); m.setAttribute('aria-label', `${name} ${book.unit.toLowerCase()} of ${book.name}`);
-        book.lessons.forEach((l, i) => { const o = el('option'); o.value = i; o.textContent = short(l) + (l.title ? '  ' + l.title : ''); m.append(o); }); return m;
-      };
-      const from = menu('First'), to = menu('Last'), span = el('div', 'span'), note = el('small');
-      const put = (x, y) => { E.lessons = E.lessons.filter(k => !keys.includes(k)).concat(x === null ? [] : keys.slice(x, y + 1)); draw(); count(); };
-      const on = button('lesson', '', () => has().length ? put(null) : put(+from.value, Math.max(+from.value, +to.value))), name = el('b'); name.textContent = book.name; on.append(name, note);
-      const draw = () => {
-        const h = has(), gaps = h.length && h[h.length - 1] - h[0] >= h.length; on.setAttribute('aria-pressed', h.length > 0); span.hidden = !h.length;
-        if (h.length) { from.value = h[0]; to.value = h[h.length - 1]; }
-        note.textContent = gaps ? 'Now ' + rangesOf(book) : h.length ? 'On' : `Off, ${keys.length} ${book.unit.toLowerCase()}s`; // lessons picked one by one before there were menus stay as they are
-      };
-      from.addEventListener('change', () => put(+from.value, Math.max(+from.value, +to.value)));
-      to.addEventListener('change', () => put(Math.min(+from.value, +to.value), +to.value));
-      span.append(from, el('span', '', 'to'), to); row.append(on, span); draw(); return row;
+    const s = screen('pick words', done), leave = () => { save(); done(); }; s.append(topbar('Choose lessons', leave)); back = leave;
+    const page = el('div', 'cards shelf'), foot = el('div', 'shelf-foot'), sum = el('p'), books = el('div', 'books'), span = el('div', 'span'), mine = el('div', 'mine');
+    const use = keys => { E.lessons = keys; draw(); };
+    const put = (book, x, y) => { E.spans[book.id] = [x, y]; use(book.lessons.slice(x, y + 1).map(l => l.key)); };
+    const tile = (name, line, on, fn) => { const b = button('lesson', '', fn), t = el('b'); t.textContent = name; b.append(t, el('small', '', line)); b.setAttribute('aria-pressed', on); return b; };
+    const menu = (name, book, at, fn) => {
+      const m = el('select'); m.setAttribute('aria-label', `${name} ${book.unit.toLowerCase()}`);
+      book.lessons.forEach((l, i) => { const o = el('option'); o.value = i; o.textContent = short(l) + (l.title ? '  ' + l.title : ''); m.append(o); });
+      m.value = at; m.addEventListener('change', () => { fn(+m.value); span.querySelector(`[aria-label^=${name}]`).focus(); }); return m;
     };
-    const mine = el('div', 'mine');
-    const drawOwn = () => {
-      mine.innerHTML = ''; const head = el('div', 'shelf-head'), grid = el('div', 'lessons'); head.append(el('b', '', 'My lists'), button('ghost dark', 'New list', () => editList(null, drawOwn, count)));
-      head.append(button('ghost dark', 'Copy the chosen lessons', () => { if (E.lessons.length) editList({ name: lessonNames().slice(0, 40), words: EN.words(E.lessons, E.own).map(w => [w.w, w.c]) }, () => { drawBooks(); drawOwn(); }, count); }));
-      E.own.forEach(o => {
-        const key = 'own/' + o.id, pair = el('div', 'own'), b = button('lesson', '', () => { E.lessons = E.lessons.includes(key) ? E.lessons.filter(k => k !== key) : E.lessons.concat(key); b.setAttribute('aria-pressed', E.lessons.includes(key)); count(); }), t = el('b');
-        t.textContent = o.name; b.append(t, el('small', '', o.words.length + ' words')); b.setAttribute('aria-pressed', E.lessons.includes(key));
-        pair.append(b, button('ghost dark', 'Edit', () => editList(o, drawOwn, count))); grid.append(pair);
-      });
+    function draw() {
+      if (!E.lessons.length) E.lessons = ['ge1/1']; // the list in use was deleted
+      const now = bookNow();
+      books.replaceChildren(...EN.books.map(b => tile(b.name, `${b.lessons.length} ${b.unit.toLowerCase()}s`, b === now, () => { if (b !== bookNow()) put(b, ...(E.spans[b.id] || [0, 0])); })));
+      span.hidden = !now; span.innerHTML = '';
+      if (now) {
+        const at = now.lessons.map((l, i) => E.lessons.includes(l.key) ? i : -1).filter(i => i >= 0), x = at[0], y = at[at.length - 1];
+        span.append(menu('First', now, x, v => put(now, v, Math.max(v, y))), el('span', '', 'to'), menu('Last', now, y, v => put(now, Math.min(x, v), v)));
+      }
+      const head = el('div', 'shelf-head'), grid = el('div', 'lessons');
+      head.append(el('b', '', 'My lists'), button('ghost dark', 'New list', () => editList(null, draw)), button('ghost dark', 'Copy the chosen lessons', () => editList({ name: lessonNames().slice(0, 40), words: EN.words(E.lessons, E.own).map(w => [w.w, w.c]) }, draw)));
+      E.own.forEach(o => { const pair = el('div', 'own'); pair.append(tile(o.name, o.words.length + ' words', E.lessons.includes('own/' + o.id), () => use(['own/' + o.id])), button('ghost dark', 'Edit', () => editList(o, draw))); grid.append(pair); });
       if (!E.own.length) grid.append(el('p', 'note', 'Your own lists stay on this device. Start a new one, or copy the chosen lessons and change the words or clues.'));
-      mine.append(head, grid);
-    };
-    const shelf = el('div', 'books'), drawBooks = () => shelf.replaceChildren(...EN.books.map(bookRow));
-    const ok = button('big small', 'Done', leave), see = button('ghost', 'See the words', seeWords);
-    drawBooks(); drawOwn(); page.append(shelf, mine); foot.append(sum, see, ok); s.append(page, foot); count();
+      mine.replaceChildren(head, grid); sum.textContent = `${lessonNames()} (${EN.words(E.lessons, E.own).length} words)`; save();
+    }
+    draw(); page.append(books, span, mine); foot.append(sum, button('ghost', 'See the words', seeWords), button('big small', 'Done', leave)); s.append(page, foot);
   }
   function overlay(title, cls) {
     const before = back, sheet = el('div', 'sheet'), box = el('div', 'box wide ' + (cls || '')), h = el('h2'); h.textContent = title;
@@ -211,7 +200,7 @@
     const b = button('big', 'Close', close); box.append(list, b); b.focus();
   }
   /* Write a list as "word = clue", one on each line. o is the list to change, a copy to start from, or null. */
-  function editList(o, draw, count) {
+  function editList(o, draw) {
     const { box, close } = overlay(o && o.id ? 'Change this list' : 'New list', 'editor'), name = el('input'), area = el('textarea'), say = el('p', 'note');
     name.value = o ? o.name : ''; name.maxLength = 40; name.placeholder = 'Name of the list'; name.setAttribute('aria-label', 'Name of the list');
     area.value = o ? o.words.map(w => w.join(' = ')).join('\n') : ''; area.placeholder = 'apple = a round red or green fruit\nbus = a long car that carries many people'; area.setAttribute('aria-label', 'Words and clues'); area.spellcheck = false;
@@ -222,11 +211,11 @@
     const keep = button('big', 'Save', () => {
       const words = check(), title = name.value.trim() || 'My list';
       if (o && o.id) Object.assign(o, { name: title, words });
-      else { const id = Date.now().toString(36); E.own.push({ id, name: title, words }); E.lessons = o ? ['own/' + id] : E.lessons.concat('own/' + id); }
-      save(); close(); draw(); count();
+      else { const id = Date.now().toString(36); E.own.push({ id, name: title, words }); E.lessons = ['own/' + id]; }
+      save(); close(); draw();
     });
     const row = el('div', 'row'); row.append(keep, button('ghost dark', 'Cancel', close));
-    if (o && o.id) { let sure = false; row.append(button('ghost dark', 'Delete', b => { if (!sure) { sure = true; b.textContent = 'Tap again to delete'; return; } E.own = E.own.filter(x => x !== o); E.lessons = E.lessons.filter(k => k !== 'own/' + o.id); save(); close(); draw(); count(); })); }
+    if (o && o.id) { let sure = false; row.append(button('ghost dark', 'Delete', b => { if (!sure) { sure = true; b.textContent = 'Tap again to delete'; return; } E.own = E.own.filter(x => x !== o); E.lessons = E.lessons.filter(k => k !== 'own/' + o.id); save(); close(); draw(); })); }
     area.addEventListener('input', check); check(); box.append(name, area, say, row); (o ? area : name).focus();
   }
 

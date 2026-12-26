@@ -185,14 +185,14 @@ body.paused .fuse, body.paused .play svg * { animation-play-state: paused; } bod
 .words { --skill: #6AA8FF; } .cards.shelf { flex: 1; display: flex; flex-direction: column; overflow: auto; }
 .shelf-head { display: flex; flex-wrap: wrap; gap: 8px; } .shelf .note { color: var(--ink); grid-column: 1 / -1; }
 .lessons { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 13em), 1fr)); gap: 8px; align-content: start; } .mine { display: grid; gap: 8px; } .shelf-head { align-items: center; color: var(--ink); }
-.books { display: grid; gap: 8px; } .book { display: grid; grid-template-columns: 11em 1fr; gap: 8px var(--gap); align-items: center; min-height: 52px; } .span { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: .6em; align-items: center; color: var(--ink); font-weight: 750; }
+.books { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; } .span { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: .6em; align-items: center; color: var(--ink); font-weight: 750; margin-bottom: .6em; }
 .span select { width: 100%; min-width: 0; min-height: 48px; padding: .3em .5em; border: 3px solid var(--ink); border-radius: 12px; -webkit-appearance: none; appearance: none; background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 12'%3E%3Cpath d='M3 2l7 7 7-7' fill='none' stroke='%231B2A41' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right .6em center / .9em; padding-right: 1.9em; color: var(--ink); font-weight: 700; text-overflow: ellipsis; cursor: pointer; }
 .lesson { min-height: 48px; min-width: 0; padding: .4em .7em; border-radius: 12px; background: var(--paper); color: var(--ink); text-align: left; line-height: 1.15; } .lesson b, .lesson small { display: block; font-weight: 700; } .lesson small { font-weight: 500; font-size: .8em; }
 .lesson[aria-pressed=true] { background: var(--ink); color: #fff; } .own { display: flex; gap: 6px; } .own .lesson { flex: 1; }
 .shelf-foot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--gap); flex: none; } .shelf-foot p { flex: 1; font-size: 1.15em; font-weight: 700; } .big:disabled, .ghost:disabled { opacity: .45; cursor: default; }
 .wordlist { display: grid; grid-template-columns: minmax(6em, auto) 1fr; gap: .35em 1em; max-height: 60vh; overflow: auto; } .wordlist dt { font-weight: 800; } .wordlist dd { margin: 0; }
 .editor input, .editor textarea { width: 100%; border: 3px solid var(--ink); border-radius: 12px; padding: .4em .6em; background: #fff; color: var(--ink); font: inherit; user-select: text; } .editor textarea { height: 38vh; resize: vertical; line-height: 1.4; }
-@media (orientation: portrait) { .book { grid-template-columns: 1fr; } }
+@media (orientation: portrait) { .books { grid-template-columns: repeat(3, 1fr); } }
 @media (orientation: landscape) and (max-height: 520px) { .pick > .english .note { display: none; } }
 .stage .fuse:only-child { width: min(60vw, 18em); margin: 0; }
 .pick > .english .seg { background: var(--deep); color: var(--paper); } .pick > .english .seg[aria-pressed=true] { background: var(--paper); color: var(--ink); }

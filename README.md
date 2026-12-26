@@ -35,7 +35,7 @@ After a minute or two the game is at <https://zideyou.github.io/Thunk/>.
 
 ## Playing in English
 
-Switch **English** on in Team Race, Brain Check or Practice. The rules stay the same, but students read English to play. The button beside it shows the lessons in use, such as "GE1: L1 to L5". Tap it to switch on one or more books (GE1, GE2, Beginners, LLL1 and LLL2) and choose the first and last lesson of each from the menus. Beginners goes by units, so it says U4 to U14. Every word has a clue in simple English.
+Switch **English** on in Team Race, Brain Check or Practice. The rules stay the same, but students read English to play. The button beside it shows the lessons in use, such as "GE1: L1 to L5". Tap it to choose a book (GE1, GE2, Beginners, LLL1 or LLL2) and then its first and last lesson from the menus. One book or list is in use at a time. Beginners goes by units, so it says U4 to U14. Every word has a clue in simple English.
 
 | Game | In English |
 | --- | --- |
